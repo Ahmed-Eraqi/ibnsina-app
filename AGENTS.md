@@ -24,7 +24,7 @@
 9. **Every network screen** must handle loading, empty, and error states.
 
 ## Updated Decisions (Supersede Older Notes in PLAN.md)
-- **Local dev connection:** Using USB `adb reverse tcp:<YOUR_HTTP_PORT> tcp:<YOUR_HTTP_PORT>`, so `api_config.dart` defaults to `http://localhost:<YOUR_HTTP_PORT>`.
+- **Local dev connection:** Using USB `adb reverse tcp:5055 tcp:5055`, so `api_config.dart` defaults to `http://localhost:5055`.
 - **Logo:** Refreshed gradient logo on white background lives at `assets/images/logo.png` (frame cleanly on gradient headers).
 - **Onboarding & slider images:** Use clean placeholder widgets for now until real images are added.
 - **Catalog:** Public browsing for guests; tapping `+` / Add to cart routes to Login and completes the add after returning.

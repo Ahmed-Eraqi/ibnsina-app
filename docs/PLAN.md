@@ -1,7 +1,7 @@
 # IbnSina Pharma: Flutter App Plan
 
 Last updated: 20 December 2026  
-Status: Backend Batch 1 complete (plus early Batch 2/3 endpoints); ready to begin Flutter F1
+Status: Backend Batch 1 + Flutter F1 complete; ready to begin Flutter F2
 
 This file is the single source of truth for the Android app and for the remaining backend changes it needs. Anything marked **(proposed)** is a suggestion that has not been confirmed. Everything else is decided.
 
@@ -30,7 +30,7 @@ Online design reference: https://claude.ai/artifact/PoP7i8gttqKyF1znkKj64S
 - Later launches, logged out: open Home as a guest. A returning logged-in user restores the session.
 - **Catalog visibility (confirmed):** Guests browse freely and see prices. Tapping **+ / Add to cart** sends them to Login, then the item is added automatically after they return.
 - Cart, Orders and Profile tabs show a "Sign in" prompt for guests.
-- Customer bottom bar: **Home, Cart (count badge), Orders, Profile.**
+- Customer bottom bar: **Home, Cart (count badge), Orders, Profile.** Styled as a **floating white capsule/pill** (`AppRadius.full` on all 4 corners, `AppSpace.l` horizontal margin, `AppSpace.m` above bottom safe area, `AppShadows.card`, `extendBody: true` with bottom list clearance) using the design system's light surface, `56x32` 10% primary active pill, and magenta cart badge—same floating capsule style for Admin bottom bar in F4.
 - Admins land on a **separate admin home** after login, with a "Switch to shopping" button. The shopping side shows "Back to admin" for admins.
 
 ### Home screen (top to bottom)
@@ -256,12 +256,12 @@ display 28/800, title 22/800, heading 18/700, body 15/400, label 13/700, caption
 
 ## 6. Roadmap
 
-Order: **B1 (Done)** -> F1 -> F2 -> F3a -> B2 -> F3b -> B3 -> F4 -> F5. Each step ends with something the learner can run.
+Order: **B1 (Done)** -> **F1 (Done)** -> F2 -> F3a -> B2 -> F3b -> B3 -> F4 -> F5. Each step ends with something the learner can run.
 
 | Step | What | Done when |
 |---|---|---|
 | **B1** | **Done.** Backend batch 1 (+ early B2/B3 endpoints) | Swagger shows image URL, paged products, stock status, phone/address, `PUT /me`. 36-request Postman suite passes. |
-| **F1** | Foundation: folders, theme files, API client, token storage, ambient background widget, bounce behavior | The S24 Ultra shows real categories from the API over `adb reverse`. |
+| **F1** | **Done.** Foundation: folders, theme files, API client, token storage, ambient background widget, bounce behavior | The S24 Ultra shows real categories from the API over `adb reverse`. |
 | **F2** | Onboarding (placeholders), login, register, session restore, refresh, logout | First launch shows onboarding once. Login, restart and refresh all work. Guest skip works. |
 | **F3a** | Home (logo row, pinned search, placeholder slider, category buttons, grid, skeleton), product page, cart with badge | Browse, search, filter, open a product, add to cart as guest and logged in. |
 | **B2** | Remaining backend batch 2 (payment fields, fake pay, cancel refund, RowVersion) | Checkout with payment method, fake pay, cancel, double-checkout test passes. |
