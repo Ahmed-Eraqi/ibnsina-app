@@ -12,6 +12,7 @@ import '../../widgets/app_background.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_logo_tile.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/glass_surface.dart';
 import '../../widgets/soft_surface.dart';
 import 'register_screen.dart';
 
@@ -153,14 +154,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: AppText.body.copyWith(color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: AppSpace.l),
-                // Glass card: translucent white + thin white border, no blur filter.
-                Container(
+                // Frosted Liquid Glass login card (floating chrome).
+                GlassSurface(
+                  borderRadius: AppRadius.largeBorder,
+                  color: AppColors.glassFill,
                   padding: const EdgeInsets.all(AppSpace.l),
-                  decoration: BoxDecoration(
-                    color: AppColors.glassFill,
-                    borderRadius: AppRadius.largeBorder,
-                    border: Border.all(color: AppColors.surface, width: 1.5),
-                  ),
                   child: Form(
                     key: _formKey,
                     child: Column(

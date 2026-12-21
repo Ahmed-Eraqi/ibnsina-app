@@ -55,8 +55,9 @@ class AppColors {
   static const Color cardShadow = Color(0x14001E3C);
   static const Color softShadowDark = Color(0x1A001E3C);
   static const Color navShadow = Color(0x0F001E3C);
-  // Translucent white used only on the Login glass card and Onboarding placeholder frame
-  static const Color glassFill = Color(0xB3FFFFFF);
+  // Translucent white used only on floating Frosted Liquid Glass chrome & onboarding frame
+  static const Color glassFill = Color(0xC2FFFFFF); // ~76% white
+  static const Color glassSearchFill = Color(0xC7FFFFFF); // ~78% white
   static const Color onboardingFrameFill = Color(0x99FFFFFF);
   static const Color navActivePill = Color(0x1A00518A);
 

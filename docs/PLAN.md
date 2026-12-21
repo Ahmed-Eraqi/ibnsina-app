@@ -1,7 +1,7 @@
 # IbnSina Pharma: Flutter App Plan
 
 Last updated: 20 December 2026  
-Status: Backend Batch 1 + Flutter F1 complete; ready to begin Flutter F2
+Status: Backend Batch 1 + Flutter F1 & F2 complete; ready to begin Flutter F3a
 
 This file is the single source of truth for the Android app and for the remaining backend changes it needs. Anything marked **(proposed)** is a suggestion that has not been confirmed. Everything else is decided.
 
@@ -92,7 +92,7 @@ First version includes:
   - Product cards stay plain white `#FFFFFF`.
 - Radii: 28 large surfaces, 20 buttons, fields and rows, fully round for chips and circles. Inner shapes use outer radius minus padding.
 - Soft raised (neumorphic) style only on small round or square elements: back button, icon containers, stepper buttons, category buttons.
-- Glass style only on the login card (translucent white, white border, no blur).
+- Frosted Liquid Glass (`ClipRRect` + `BackdropFilter` blur + ~75–78% translucent white + 1.5px white rim + `AppShadows.card`) only on floating chrome: floating bottom nav capsule, pinned Home search bar, login card, and Product Details floating back button + sticky bottom bar. Never on scrolling product cards (which stay solid white `#FFFFFF`).
 - Every scrollable screen has the **bounce** effect at the end. Pull to refresh on products and orders.
 - Loading: centered spinner, button spinner, and **grey skeleton cards** on the product grid.
 - Touches included: pull to refresh, cart count badge, Order again.
@@ -256,13 +256,13 @@ display 28/800, title 22/800, heading 18/700, body 15/400, label 13/700, caption
 
 ## 6. Roadmap
 
-Order: **B1 (Done)** -> **F1 (Done)** -> F2 -> F3a -> B2 -> F3b -> B3 -> F4 -> F5. Each step ends with something the learner can run.
+Order: **B1 (Done)** -> **F1 (Done)** -> **F2 (Done)** -> F3a -> B2 -> F3b -> B3 -> F4 -> F5. Each step ends with something the learner can run.
 
 | Step | What | Done when |
 |---|---|---|
 | **B1** | **Done.** Backend batch 1 (+ early B2/B3 endpoints) | Swagger shows image URL, paged products, stock status, phone/address, `PUT /me`. 36-request Postman suite passes. |
 | **F1** | **Done.** Foundation: folders, theme files, API client, token storage, ambient background widget, bounce behavior | The S24 Ultra shows real categories from the API over `adb reverse`. |
-| **F2** | Onboarding (placeholders), login, register, session restore, refresh, logout | First launch shows onboarding once. Login, restart and refresh all work. Guest skip works. |
+| **F2** | **Done.** Onboarding (placeholders), login, register, session restore, refresh, logout | First launch shows onboarding once. Login, restart and refresh all work. Guest skip works. |
 | **F3a** | Home (logo row, pinned search, placeholder slider, category buttons, grid, skeleton), product page, cart with badge | Browse, search, filter, open a product, add to cart as guest and logged in. |
 | **B2** | Remaining backend batch 2 (payment fields, fake pay, cancel refund, RowVersion) | Checkout with payment method, fake pay, cancel, double-checkout test passes. |
 | **F3b** | Checkout, fake card screen, orders, order details, cancel, order again, profile with edit | Place cash and card orders, cancel one, order again, edit phone and address. |

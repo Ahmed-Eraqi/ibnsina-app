@@ -5,6 +5,7 @@ import '../core/theme/app_gradients.dart';
 import '../core/theme/app_radius.dart';
 import '../core/theme/app_space.dart';
 import '../core/theme/app_text.dart';
+import 'press_bounce.dart';
 
 enum AppButtonVariant { primary, secondary, danger }
 
@@ -72,47 +73,54 @@ class AppButton extends StatelessWidget {
       color: foregroundColor,
     );
 
-    final buttonBody = DecoratedBox(
-      decoration: decoration,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: isDisabled ? null : onPressed,
-          borderRadius: AppRadius.mediumBorder,
-          child: SizedBox(
-            height: visualHeight,
-            width: small ? null : double.infinity,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: small ? AppSpace.xl : AppSpace.l,
-              ),
-              child: Row(
-                mainAxisSize: small ? MainAxisSize.min : MainAxisSize.max,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (isLoading) ...[
-                    SizedBox(
-                      width: AppSpace.l,
-                      height: AppSpace.l,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
+    final buttonBody = PressBounce(
+      enabled: !isDisabled,
+      child: DecoratedBox(
+        decoration: decoration,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: isDisabled ? null : onPressed,
+            borderRadius: AppRadius.mediumBorder,
+            child: SizedBox(
+              height: visualHeight,
+              width: small ? null : double.infinity,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: small ? AppSpace.xl : AppSpace.l,
+                ),
+                child: Row(
+                  mainAxisSize: small ? MainAxisSize.min : MainAxisSize.max,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (isLoading) ...[
+                      SizedBox(
+                        width: AppSpace.l,
+                        height: AppSpace.l,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: foregroundColor,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.s),
+                    ] else if (icon != null) ...[
+                      Icon(
+                        icon,
                         color: foregroundColor,
+                        size: AppSpace.l + AppSpace.xs,
+                      ),
+                      const SizedBox(width: AppSpace.s),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: textStyle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: AppSpace.s),
-                  ] else if (icon != null) ...[
-                    Icon(icon, color: foregroundColor, size: AppSpace.l + AppSpace.xs),
-                    const SizedBox(width: AppSpace.s),
                   ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: textStyle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

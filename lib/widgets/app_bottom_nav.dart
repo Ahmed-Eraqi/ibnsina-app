@@ -1,10 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_radius.dart';
-import '../core/theme/app_shadows.dart';
 import '../core/theme/app_space.dart';
 import '../core/theme/app_text.dart';
+import 'glass_surface.dart';
 
 class AppBottomNavItem {
   const AppBottomNavItem({
@@ -20,9 +21,9 @@ class AppBottomNavItem {
   final int badgeCount;
 }
 
-/// Floating white capsule bottom navigation bar shared by Customer and Admin shells.
-/// Keeps the design system's light surface, 56x32 10% primary active indicator pill,
-/// 12px bold labels, and magenta badge dot inside a detached pill container.
+/// Floating Frosted Liquid Glass capsule bottom navigation bar.
+/// Features a smoothly sliding 56x32 active indicator pill, micro-haptics,
+/// and a magenta count badge for items such as Cart.
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
     super.key,
@@ -37,9 +38,12 @@ class AppBottomNav extends StatelessWidget {
 
   static const double _pillWidth = 56;
   static const double _pillHeight = 32;
+  static const double _barInnerHeight = 52;
 
   @override
   Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
     return SafeArea(
       top: false,
       child: Padding(
@@ -49,27 +53,61 @@ class AppBottomNav extends StatelessWidget {
           AppSpace.l,
           AppSpace.m,
         ),
-        child: Container(
+        child: GlassSurface(
+          borderRadius: AppRadius.fullBorder,
+          color: AppColors.glassFill,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpace.s,
             vertical: AppSpace.s,
           ),
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: AppRadius.fullBorder,
-            boxShadow: AppShadows.card,
-          ),
-          child: Row(
-            children: [
-              for (int i = 0; i < items.length; i++)
-                Expanded(
-                  child: _NavTabButton(
-                    item: items[i],
-                    isSelected: i == currentIndex,
-                    onTap: () => onTap(i),
-                  ),
-                ),
-            ],
+          child: SizedBox(
+            height: _barInnerHeight,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final slotWidth = constraints.maxWidth / items.length;
+                final pillLeft =
+                    (currentIndex * slotWidth) + (slotWidth - _pillWidth) / 2;
+
+                return Stack(
+                  children: [
+                    // Sliding active indicator pill glides cleanly behind the icons.
+                    AnimatedPositioned(
+                      duration: disableAnimations
+                          ? Duration.zero
+                          : const Duration(milliseconds: 240),
+                      curve: Curves.easeOutCubic,
+                      left: pillLeft,
+                      top: 2,
+                      child: Container(
+                        width: _pillWidth,
+                        height: _pillHeight,
+                        decoration: const BoxDecoration(
+                          color: AppColors.navActivePill,
+                          borderRadius: AppRadius.fullBorder,
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        for (int i = 0; i < items.length; i++)
+                          Expanded(
+                            child: _NavTabButton(
+                              item: items[i],
+                              isSelected: i == currentIndex,
+                              onTap: () {
+                                if (i != currentIndex) {
+                                  HapticFeedback.selectionClick();
+                                }
+                                onTap(i);
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -103,9 +141,9 @@ class _NavTabButton extends StatelessWidget {
             minWidth: AppSpace.touchTarget,
           ),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.start,
             children: [
+              const SizedBox(height: 2),
               SizedBox(
                 width: AppBottomNav._pillWidth,
                 height: AppBottomNav._pillHeight,
@@ -113,20 +151,9 @@ class _NavTabButton extends StatelessWidget {
                   clipBehavior: Clip.none,
                   alignment: Alignment.center,
                   children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      width: AppBottomNav._pillWidth,
-                      height: AppBottomNav._pillHeight,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColors.navActivePill
-                            : Colors.transparent,
-                        borderRadius: AppRadius.fullBorder,
-                      ),
-                      child: Icon(
-                        isSelected ? item.activeIcon : item.icon,
-                        color: color,
-                      ),
+                    Icon(
+                      isSelected ? item.activeIcon : item.icon,
+                      color: color,
                     ),
                     if (item.badgeCount > 0)
                       Positioned(
