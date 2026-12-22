@@ -2,12 +2,12 @@
 
 **Purpose of this file:** a complete record of everything built, decided and explained so far in a long tutoring conversation, written so that **any AI agent (or human) can read it and continue helping this learner correctly**, without having seen the original chat.
 
-**Last updated:** 21 December 2026 (new: Section 19 — Backend Batch 2: `IbnSinaBatch2.sql`, `PaymentMethods`/`PaymentStatuses`, `Order` payment/phone/`RowVersion` fields, `IPaymentService`/`FakePaymentService`, `POST /api/Orders/{id}/pay`, refund on cancel, unpaid card shipping guard, COD auto-paid on `Delivered`, `Product.DiscountPrice` + `ProductPricing` + `CartDto.TotalSavings`; plus Flutter F1, F2, F3a & Part A completed. All in-place code blocks in Sections 7.2, 14.1, and 15.1 are synced to the latest code.)
+**Last updated:** 22 December 2026 (new: Section 20 — Backend Batch 3 complete: `AdminProductDto`, `UpdateVisibilityDto`, `AdminSummaryDto`, `GET /api/admin/products`, `GET /api/admin/products/low-stock`, `PUT /api/admin/products/{id}/visibility`, `POST /api/admin/orders/{id}/cancel`, `GET /api/admin/summary`, plus hidden-product edit fix in `ProductService.UpdateAsync`; and Flutter Milestone F3b + UX polish complete on S24 Ultra. All in-place code blocks in Sections 7.2, 14.1, and 15.1 are synced to the latest code.)
 
 **How to use it (for an AI agent):**
 1. Read **Section 1** first. It describes the learner and *how* they must be taught. Ignoring it will frustrate them.
 2. Read **Section 2** for the big picture and the current status.
-3. The active work is the **Ibn Sina API (Sections 7, 14, 15, 17, 18, 19)** and the **Flutter Android app (Section 16, 19.2)**. Section 16 also **corrects earlier assumptions** (customers are individuals, not pharmacies). **All code blocks in 7.2, 14.1, and 15.1 are kept current.** Section 19.3 tells you where the current code of every file in the solution lives.
+3. The active work is the **Ibn Sina API (Sections 7, 14, 15, 17, 18, 19, 20)** and the **Flutter Android app (Sections 16, 19.2, 20.2)**. Section 16 also **corrects earlier assumptions** (customers are individuals, not pharmacies). **All code blocks in 7.2, 14.1, and 15.1 are kept current.** Section 20.4 tells you where the current code of every file in the solution lives.
 4. **Section 8** is the roadmap. **Section 10** lists the do's and don'ts for future help.
 
 ---
@@ -32,7 +32,8 @@
 16. Phase 2: the IbnSina Pharma Android app (Flutter plan), design system, plan review
 17. Backend Batch 1 (images, stock status, pagination, profile, UTC dates, cart details, demo data, Postman) **(DONE)**
 18. Supervisor Review Refinements (clean JWT claims, ValidationService, Swagger auto-auth, Stock cycle, Admin orders, Saved-address checkout) **(DONE)**
-19. Backend Batch 2 (Payments, Discounts & Concurrency) + Flutter F1–F3a **(DONE — LATEST)**
+19. Backend Batch 2 (Payments, Discounts & Concurrency) + Flutter F1–F3a **(DONE)**
+20. Backend Batch 3 (Admin Products, Admin Cancel & Dashboard Summary) + Flutter F3b **(DONE — LATEST)**
 
 ---
 
@@ -76,24 +77,26 @@
 6. **Supervisor Code Review & Refinements (20 Dec 2026 — Section 18):** Clean JWT claims, `ValidationService`, Swagger auto-auth, `PUT /api/admin/products/{id}/stock`, `POST /api/Orders/{id}/cancel`, `AdminOrdersController`, Checkout `SaveAddress` + profile-address fallback.
 7. **Flutter F1, F2, F3a & Part A (20–21 Dec 2026):** Foundation, Onboarding/Auth/Session lifecycle, Home (pinned frosted search, banner, categories, 2-col grid, skeletons), Product Details (`Hero`, frosted chrome), Cart + `CartProvider`, floating Frosted Liquid Glass `AppBottomNav` with sliding pill & haptics, `PopScope` swipe-back to Home, redesigned `AppEmptyState` with quick-jump categories, custom adaptive app icon, and Android 12+ native splash (`#F3F3F3`). Verified on Samsung Galaxy S24 Ultra.
 8. **Backend Batch 2 (21 Dec 2026 — Section 19):** `IbnSinaBatch2.sql`, `PaymentMethods`/`PaymentStatuses`, `Order` payment/phone/`PaymentReference`/`RowVersion`, `IPaymentService`/`FakePaymentService`, `POST /api/Orders/{id}/pay`, refund on cancel, unpaid card shipping guard, COD auto-paid on `Delivered`, `Product.DiscountPrice` + `ProductPricing` + `CartDto.TotalSavings`. Verified in Swagger and pushed to GitHub (`origin/master`).
+9. **Flutter F3b + UX Polish (21–22 Dec 2026 — Section 20.2):** Discount UI (`-XX%` badge, stacked crossed-out price, Cart `"You save"` pill), Checkout (`CashOnDelivery`/`Card`, `saveAddress`, 11-digit phone cap, switch to Orders tab on order creation), `FakeCardScreen` (16-digit card cap, live Visa/Mastercard `CardBrandBadge`, keyboard-friendly top form + sticky frosted bottom CTA), Orders tab + `OrderDetailScreen` (Pay now, Cancel + Refund, per-item Order again), Profile tab + Edit Profile. Verified on S24 Ultra.
+10. **Backend Batch 3 (22 Dec 2026 — Section 20.1):** `AdminProductDto`, `UpdateVisibilityDto`, `AdminSummaryDto` + `OrderStatusCountsDto`, `GET /api/admin/products`, `GET /api/admin/products/low-stock`, `PUT /api/admin/products/{id}/visibility`, `POST /api/admin/orders/{id}/cancel` (shared `CancelLoadedOrderAsync`), `GET /api/admin/summary`, and hidden-product edit fix in `ProductService.UpdateAsync`. Zero SQL changes needed. Verified in Swagger and pushed to GitHub.
 
 ### Current status (important)
 
 | Item | Status |
 |---|---|
-| Solution with 4 projects (`Domain`, `Application`, `Infrastructure`, `IbnSina` API) | Built, 0 errors. Clean Architecture intact. Pushed to GitHub (`master`). |
-| Database (`(localdb)\MSSQLLocalDB`, `IbnSinaPharma`) | Schema up to date through `IbnSinaBatch2.sql`. Holds original seed data (`IbnSinaDemoData.sql` deliberately postponed). |
+| Solution with 4 projects (`Domain`, `Application`, `Infrastructure`, `IbnSina` API) | **All Backend Batches (B1, B2, B3) COMPLETE.** Built, 0 errors. Clean Architecture intact. Pushed to GitHub (`master`). |
+| Database (`(localdb)\MSSQLLocalDB`, `IbnSinaPharma`) | Schema up to date through `IbnSinaBatch2.sql` (B3 required zero schema changes). Holds original seed data (`IbnSinaDemoData.sql` deliberately postponed). |
 | Auth & Users (JWT clean claims, rotating refresh tokens, `ValidationService`, profile `GET`/`PUT /api/Auth/me`, Admin role management) | **Done & verified.** |
-| Products & Categories (paged `GET`, `ImageUrl`, `StockStatus`, `DiscountPrice` + `ProductPricing`, Admin-only writes, `PUT /api/admin/products/{id}/stock`) | **Done & verified.** |
+| Products & Categories (paged public `GET`, `ImageUrl`, `StockStatus`, `DiscountPrice` + `ProductPricing`, Admin-only writes incl. editing hidden products, `GET /api/admin/products`, `GET /api/admin/products/low-stock`, `PUT /api/admin/products/{id}/stock`, `PUT /api/admin/products/{id}/visibility`) | **Done & verified.** |
 | Cart (scoped CRUD, discounted `unitPrice`/`originalUnitPrice`/`discountPercent`, `totalSavings`, `imageUrl`, `stock`, `isAvailable`, `itemCount`, `canCheckout`) | **Done & verified.** |
-| Orders (transactional checkout with `SaveAddress`, `ContactPhone`, `PaymentMethod`, discounted price snapshot, `POST /{id}/pay`, `POST /{id}/cancel` with stock restore & refund, `Orders.RowVersion` 409 safety, Admin list/detail & forward-only status with COD auto-paid & unpaid-card guard) | **Done & verified.** |
+| Orders & Admin Summary (transactional checkout with `SaveAddress`, `ContactPhone`, `PaymentMethod`, discounted price snapshot, `POST /{id}/pay`, customer & admin `cancel` with stock restore & refund, `Orders.RowVersion` 409 safety, Admin list/detail & forward-only status with COD auto-paid & unpaid-card guard, `GET /api/admin/summary`) | **Done & verified.** |
 | Swagger Auto-Authorize (`swagger-auto-auth.js` + `EnablePersistAuthorization`) | **Done & verified.** |
-| Flutter Android App (`ibnsina_app`, separate Git repo) | **F1, F2, F3a & Part A done & verified on S24 Ultra.** Ready for **F3b**. |
+| Flutter Android App (`ibnsina_app`, separate Git repo) | **F1, F2, F3a, Part A & F3b (+ UX polish) done & verified on S24 Ultra.** Currently building **Milestone F4 (Admin)** in Antigravity. |
 
 **Next immediate tasks:**
-1. Build **Flutter Milestone F3b** (Checkout with Cash/Card, fake Card screen, Orders, Order Detail, Cancel, Order again, Profile edit, plus red discount badges/strikethrough prices on Product Cards, Product Details & Cart).
-2. Build **Backend Batch 3** (`POST /api/admin/orders/{id}/cancel`, `GET /api/admin/products`, show/hide toggle, `low-stock`, `summary`).
-3. Build **Flutter F4 (Admin)** and **F5 (Polish & Hosting)**.
+1. Complete and verify **Flutter Milestone F4 (Admin Screens)** in Antigravity on S24 Ultra.
+2. Complete **Flutter Milestone F5 (Polish, real slider/onboarding images, offline fonts, README, hosting decision, demo script)**.
+3. Optionally load `IbnSinaDemoData.sql` and update Postman collection with B2/B3 tests.
 
 ---
 
@@ -145,9 +148,9 @@ IbnSina (API)  ------>  Application  ------>  Domain
 ```
 *(API also references `Domain` for `Domain.Constants.Roles`.)*
 
-### 7.2 Current full code — Domain, Products & Categories
+### 7.2 Current full code — Domain, Products, Categories & Admin Summary
 
-*(All files below are synced to 21 December 2026 — Batch 2.)*
+*(All files below are synced to 22 December 2026 — Batch 3.)*
 
 #### `Domain/Entities/Category.cs`
 ```csharp
@@ -257,6 +260,25 @@ public record ProductDetailDto(
     string StockStatus);
 ```
 
+#### `Application/DTOs/AdminProductDto.cs`
+```csharp
+namespace Application.DTOs;
+
+public record AdminProductDto(
+    int Id,
+    string Name,
+    string? Description,
+    decimal Price,
+    decimal? OriginalPrice,
+    int? DiscountPercent,
+    int Stock,
+    string Category,
+    int CategoryId,
+    string? ImageUrl,
+    string StockStatus,
+    bool IsActive);
+```
+
 #### `Application/DTOs/ProductInputDto.cs`
 ```csharp
 using System.ComponentModel.DataAnnotations;
@@ -329,6 +351,36 @@ public class UpdateStockDto
 }
 ```
 
+#### `Application/DTOs/UpdateVisibilityDto.cs`
+```csharp
+namespace Application.DTOs;
+
+public class UpdateVisibilityDto
+{
+    public bool IsActive { get; set; }
+}
+```
+
+#### `Application/DTOs/AdminSummaryDto.cs`
+```csharp
+namespace Application.DTOs;
+
+public record OrderStatusCountsDto(
+    int Pending,
+    int Shipped,
+    int Delivered,
+    int Cancelled);
+
+public record AdminSummaryDto(
+    int PendingOrders,
+    int LowStockCount,
+    int OutOfStockCount,
+    decimal TotalSales,
+    int CustomerCount,
+    OrderStatusCountsDto OrdersByStatus,
+    List<AdminOrderSummaryDto> RecentOrders);
+```
+
 #### `Application/DTOs/CategoryDto.cs`
 ```csharp
 namespace Application.DTOs;
@@ -363,6 +415,8 @@ namespace Application.Interfaces;
 public interface IProductRepository
 {
     Task<PagedResult<Product>> GetActivePageAsync(string? search, int? categoryId, int page, int pageSize);
+    Task<PagedResult<Product>> GetAdminPageAsync(string? search, int? categoryId, bool? isActive, int page, int pageSize);
+    Task<List<Product>> GetLowStockAsync(int lowThreshold);
     Task<Product?> GetActiveByIdAsync(int id);
     Task<Product?> GetByIdAsync(int id);
     Task AddAsync(Product product);
@@ -385,6 +439,18 @@ public interface ICategoryRepository
     Task AddAsync(Category category);
     Task DeleteAsync(Category category);
     Task SaveChangesAsync();
+}
+```
+
+#### `Application/Interfaces/IAdminSummaryRepository.cs`
+```csharp
+using Application.DTOs;
+
+namespace Application.Interfaces;
+
+public interface IAdminSummaryRepository
+{
+    Task<AdminSummaryDto> GetSummaryAsync(int lowStockThreshold);
 }
 ```
 
@@ -525,6 +591,24 @@ public class ProductService
         return new PagedResult<ProductListItemDto>(items, result.Total, result.Page, result.PageSize);
     }
 
+    public async Task<PagedResult<AdminProductDto>> GetAllForAdminAsync(
+        string? search, int? categoryId, bool? isActive, int page, int pageSize)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 50);
+
+        PagedResult<Product> result = await _productRepository.GetAdminPageAsync(search, categoryId, isActive, page, pageSize);
+
+        List<AdminProductDto> items = result.Items.Select(ToAdminDto).ToList();
+        return new PagedResult<AdminProductDto>(items, result.Total, result.Page, result.PageSize);
+    }
+
+    public async Task<List<AdminProductDto>> GetLowStockAsync()
+    {
+        List<Product> products = await _productRepository.GetLowStockAsync(_inventory.LowStockThreshold);
+        return products.Select(ToAdminDto).ToList();
+    }
+
     public async Task<ProductDetailDto?> GetByIdAsync(int id)
     {
         Product? product = await _productRepository.GetActiveByIdAsync(id);
@@ -560,7 +644,8 @@ public class ProductService
     {
         ProductPricing.ValidateDiscount(input.Price, input.DiscountPrice);
 
-        Product? product = await _productRepository.GetActiveByIdAsync(id);
+        // Uses GetByIdAsync so admins can edit hidden products too
+        Product? product = await _productRepository.GetByIdAsync(id);
         if (product == null)
             return null;
 
@@ -591,6 +676,17 @@ public class ProductService
         product.Stock = stock;
         await _productRepository.SaveChangesAsync();
         return ToDetail(product);
+    }
+
+    public async Task<AdminProductDto?> UpdateVisibilityAsync(int id, bool isActive)
+    {
+        Product? product = await _productRepository.GetByIdAsync(id);
+        if (product == null)
+            return null;
+
+        product.IsActive = isActive;
+        await _productRepository.SaveChangesAsync();
+        return ToAdminDto(product);
     }
 
     public async Task<bool> DeleteAsync(int id)
@@ -642,6 +738,23 @@ public class ProductService
             product.CategoryId,
             product.ImageUrl,
             StockStatus.From(product.Stock, _inventory.LowStockThreshold));
+    }
+
+    private AdminProductDto ToAdminDto(Product product)
+    {
+        return new AdminProductDto(
+            product.Id,
+            product.Name,
+            product.Description,
+            ProductPricing.GetEffectivePrice(product.Price, product.DiscountPrice),
+            ProductPricing.GetOriginalPrice(product.Price, product.DiscountPrice),
+            ProductPricing.GetDiscountPercent(product.Price, product.DiscountPrice),
+            product.Stock,
+            product.Category?.Name ?? "",
+            product.CategoryId,
+            product.ImageUrl,
+            StockStatus.From(product.Stock, _inventory.LowStockThreshold),
+            product.IsActive);
     }
 }
 ```
@@ -729,6 +842,34 @@ public class CategoryService
 }
 ```
 
+#### `Application/Services/AdminSummaryService.cs`
+```csharp
+using Application.DTOs;
+using Application.Interfaces;
+using Application.Settings;
+
+namespace Application.Services;
+
+public class AdminSummaryService
+{
+    private readonly IAdminSummaryRepository _adminSummaryRepository;
+    private readonly InventorySettings _inventory;
+
+    public AdminSummaryService(
+        IAdminSummaryRepository adminSummaryRepository,
+        InventorySettings inventory)
+    {
+        _adminSummaryRepository = adminSummaryRepository;
+        _inventory = inventory;
+    }
+
+    public async Task<AdminSummaryDto> GetSummaryAsync()
+    {
+        return await _adminSummaryRepository.GetSummaryAsync(_inventory.LowStockThreshold);
+    }
+}
+```
+
 #### `Infrastructure/Repositories/ProductRepository.cs`
 ```csharp
 using Application.DTOs;
@@ -751,6 +892,7 @@ public class ProductRepository : IProductRepository
     public async Task<PagedResult<Product>> GetActivePageAsync(string? search, int? categoryId, int page, int pageSize)
     {
         IQueryable<Product> query = _context.Products
+            .AsNoTracking()
             .Include(p => p.Category)
             .Where(p => p.IsActive);
 
@@ -776,6 +918,52 @@ public class ProductRepository : IProductRepository
             .ToListAsync();
 
         return new PagedResult<Product>(items, total, page, pageSize);
+    }
+
+    public async Task<PagedResult<Product>> GetAdminPageAsync(string? search, int? categoryId, bool? isActive, int page, int pageSize)
+    {
+        IQueryable<Product> query = _context.Products
+            .AsNoTracking()
+            .Include(p => p.Category);
+
+        if (isActive.HasValue)
+        {
+            query = query.Where(p => p.IsActive == isActive.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            string term = search.Trim();
+            query = query.Where(p => p.Name.Contains(term)
+                || (p.Description != null && p.Description.Contains(term)));
+        }
+
+        if (categoryId.HasValue)
+        {
+            query = query.Where(p => p.CategoryId == categoryId.Value);
+        }
+
+        int total = await query.CountAsync();
+
+        List<Product> items = await query
+            .OrderBy(p => p.Name)
+            .ThenBy(p => p.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return new PagedResult<Product>(items, total, page, pageSize);
+    }
+
+    public async Task<List<Product>> GetLowStockAsync(int lowThreshold)
+    {
+        return await _context.Products
+            .AsNoTracking()
+            .Include(p => p.Category)
+            .Where(p => p.IsActive && p.Stock <= lowThreshold)
+            .OrderBy(p => p.Stock)
+            .ThenBy(p => p.Name)
+            .ToListAsync();
     }
 
     public async Task<Product?> GetActiveByIdAsync(int id)
@@ -870,6 +1058,81 @@ public class CategoryRepository : ICategoryRepository
     public async Task SaveChangesAsync()
     {
         await _context.SaveChangesAsync();
+    }
+}
+```
+
+#### `Infrastructure/Repositories/AdminSummaryRepository.cs`
+```csharp
+using Application.DTOs;
+using Application.Interfaces;
+using Domain.Constants;
+using Domain.Entities;
+using Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Infrastructure.Repositories;
+
+public class AdminSummaryRepository : IAdminSummaryRepository
+{
+    private readonly AppDbContext _context;
+
+    public AdminSummaryRepository(AppDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<AdminSummaryDto> GetSummaryAsync(int lowStockThreshold)
+    {
+        var statusCounts = await _context.Orders
+            .AsNoTracking()
+            .GroupBy(o => o.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync();
+
+        int pending = statusCounts.FirstOrDefault(x => x.Status == OrderStatus.Pending)?.Count ?? 0;
+        int shipped = statusCounts.FirstOrDefault(x => x.Status == OrderStatus.Shipped)?.Count ?? 0;
+        int delivered = statusCounts.FirstOrDefault(x => x.Status == OrderStatus.Delivered)?.Count ?? 0;
+        int cancelled = statusCounts.FirstOrDefault(x => x.Status == OrderStatus.Cancelled)?.Count ?? 0;
+
+        int lowStockCount = await _context.Products
+            .AsNoTracking()
+            .CountAsync(p => p.IsActive && p.Stock > 0 && p.Stock <= lowStockThreshold);
+
+        int outOfStockCount = await _context.Products
+            .AsNoTracking()
+            .CountAsync(p => p.IsActive && p.Stock <= 0);
+
+        decimal totalSales = await _context.Orders
+            .AsNoTracking()
+            .Where(o => o.Status == OrderStatus.Delivered)
+            .SumAsync(o => (decimal?)o.TotalAmount) ?? 0m;
+
+        int customerCount = await _context.Users
+            .AsNoTracking()
+            .CountAsync(u => u.Role == Roles.User);
+
+        List<Order> recentEntities = await _context.Orders
+            .AsNoTracking()
+            .Include(o => o.User)
+            .Include(o => o.Items)
+            .OrderByDescending(o => o.OrderDate)
+            .ThenByDescending(o => o.Id)
+            .Take(5)
+            .ToListAsync();
+
+        List<AdminOrderSummaryDto> recentOrders = recentEntities
+            .Select(AdminOrderSummaryDto.From)
+            .ToList();
+
+        return new AdminSummaryDto(
+            pending,
+            lowStockCount,
+            outOfStockCount,
+            totalSales,
+            customerCount,
+            new OrderStatusCountsDto(pending, shipped, delivered, cancelled),
+            recentOrders);
     }
 }
 ```
@@ -1010,6 +1273,27 @@ public class AdminProductsController : ControllerBase
         _productService = productService;
     }
 
+    [HttpGet]
+    [ProducesResponseType(typeof(PagedResult<AdminProductDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<PagedResult<AdminProductDto>>> GetAll(
+        string? search, int? categoryId, bool? isActive, int page = 1, int pageSize = 20)
+    {
+        var result = await _productService.GetAllForAdminAsync(search, categoryId, isActive, page, pageSize);
+        return Ok(result);
+    }
+
+    [HttpGet("low-stock")]
+    [ProducesResponseType(typeof(List<AdminProductDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<List<AdminProductDto>>> GetLowStock()
+    {
+        var products = await _productService.GetLowStockAsync();
+        return Ok(products);
+    }
+
     [HttpPut("{id}/stock")]
     [ProducesResponseType(typeof(ProductDetailDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -1036,6 +1320,63 @@ public class AdminProductsController : ControllerBase
         {
             return Conflict(new { message = ex.Message });
         }
+    }
+
+    [HttpPut("{id}/visibility")]
+    [ProducesResponseType(typeof(AdminProductDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AdminProductDto>> UpdateVisibility(int id, UpdateVisibilityDto input)
+    {
+        try
+        {
+            var updated = await _productService.UpdateVisibilityAsync(id, input.IsActive);
+
+            if (updated == null)
+                return NotFound(new { message = "Product not found." });
+
+            return Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+}
+```
+
+#### `IbnSina/Controllers/AdminSummaryController.cs`
+```csharp
+using Application.DTOs;
+using Application.Services;
+using Domain.Constants;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace IbnSina.Controllers;
+
+[ApiController]
+[Route("api/admin/summary")]
+[Authorize(Roles = Roles.Admin)]
+public class AdminSummaryController : ControllerBase
+{
+    private readonly AdminSummaryService _adminSummaryService;
+
+    public AdminSummaryController(AdminSummaryService adminSummaryService)
+    {
+        _adminSummaryService = adminSummaryService;
+    }
+
+    [HttpGet]
+    [ProducesResponseType(typeof(AdminSummaryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AdminSummaryDto>> GetSummary()
+    {
+        var summary = await _adminSummaryService.GetSummaryAsync();
+        return Ok(summary);
     }
 }
 ```
@@ -1156,9 +1497,10 @@ Active roadmap follows `docs/PLAN.md`:
 - **B1 + Supervisor Refinements:** **DONE**
 - **Flutter F1 → F2 → F3a (+ Part A):** **DONE**
 - **B2 (Payments, Discounts, `RowVersion`):** **DONE**
-- **F3b (Next):** Checkout, fake Card screen, Orders, Cancel, Order again, Profile edit, plus red discount badges/strikethrough prices on Product Cards, Product Details & Cart (`You save EGP XX.XX`).
-- **B3 (remaining):** `POST /api/admin/orders/{id}/cancel`, `GET /api/admin/products` (with hidden), show/hide toggle, `GET /api/admin/products/low-stock`, `GET /api/admin/summary`.
-- **F4 → F5:** Admin screens + polish/hosting.
+- **Flutter F3b (+ UX Polish):** **DONE**
+- **B3 (Admin Products, Visibility, Low-Stock, Admin Cancel, Dashboard Summary):** **DONE**
+- **Flutter F4 (Admin — In Progress):** Dashboard, Orders, Products (incl. discount price & show/hide), Low Stock, Users, Switch to shopping.
+- **Flutter F5 (Next):** Polish (real slider/onboarding images, offline Nunito fonts, README, screenshots, hosting decision, demo script).
 
 ---
 
@@ -1187,7 +1529,7 @@ Active roadmap follows `docs/PLAN.md`:
 
 ## 11. Glossary
 
-Standard terms established across Sessions 9–12 and Phase 2: REST, DTO, Entity, Repository, Service, Controller, DI (`AddScoped`/`AddSingleton`), EF Core (`DbContext`, `AsNoTracking`, Value Converters), Soft Delete, JWT (`sub`, `email`, `name`, `role`, `jti`), Refresh Token Rotation, BCrypt, User Secrets, Transaction, Optimistic Concurrency (`RowVersion` → `409`), IDOR (`404`), `PagedResult`, `StockStatus`, `wwwroot` static files, CHECK constraints, `IPaymentService`, `ProductPricing`.
+Standard terms established across Sessions 9–12 and Phase 2: REST, DTO, Entity, Repository, Service, Controller, DI (`AddScoped`/`AddSingleton`), EF Core (`DbContext`, `AsNoTracking`, Value Converters), Soft Delete, JWT (`sub`, `email`, `name`, `role`, `jti`), Refresh Token Rotation, BCrypt, User Secrets, Transaction, Optimistic Concurrency (`RowVersion` → `409`), IDOR (`404`), `PagedResult`, `StockStatus`, `wwwroot` static files, CHECK constraints, `IPaymentService`, `ProductPricing`, `AdminSummaryDto`.
 
 ---
 
@@ -1209,7 +1551,7 @@ Database `IbnSinaPharma` on `(localdb)\MSSQLLocalDB`. Tables: `Categories`, `Pro
 
 ### 14.1 Current full code — Auth, Users, Cart, Infrastructure & API Wiring
 
-*(All files below are synced to 21 December 2026 — Batch 2.)*
+*(All files below are synced to 22 December 2026 — Batch 3.)*
 
 #### `Domain/Constants/Roles.cs`
 ```csharp
@@ -2476,6 +2818,7 @@ builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ICartRepository, CartRepository>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+builder.Services.AddScoped<IAdminSummaryRepository, AdminSummaryRepository>();
 builder.Services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
 builder.Services.AddScoped<ITokenService, JwtTokenService>();
 builder.Services.AddScoped<IPaymentService, FakePaymentService>();
@@ -2492,6 +2835,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<CartService>();
 builder.Services.AddScoped<OrderService>();
+builder.Services.AddScoped<AdminSummaryService>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -2559,7 +2903,7 @@ app.Run();
 
 ### 15.1 Current full code — Orders & Payments (Customer + Admin)
 
-*(All files below are synced to 21 December 2026 — Batch 2.)*
+*(All files below are synced to 22 December 2026 — Batch 3.)*
 
 #### `Domain/Constants/OrderStatus.cs`
 ```csharp
@@ -2915,6 +3259,7 @@ public interface IOrderRepository
     Task<Order?> GetByIdForUserWithProductsAsync(int id, int userId);
     Task<PagedResult<Order>> GetAllPageAsync(string? status, int page, int pageSize);
     Task<Order?> GetByIdForAdminAsync(int id);
+    Task<Order?> GetByIdForAdminWithProductsAsync(int id);
     Task PlaceOrderAsync(Order order, List<CartItem> cartLines);
     Task CancelOrderAsync(Order order);
     Task SaveChangesAsync();
@@ -3154,6 +3499,22 @@ public class OrderService
         if (order == null)
             return null;
 
+        await CancelLoadedOrderAsync(order);
+        return OrderDto.From(order);
+    }
+
+    public async Task<AdminOrderDto?> CancelForAdminAsync(int orderId)
+    {
+        Order? order = await _orderRepository.GetByIdForAdminWithProductsAsync(orderId);
+        if (order == null)
+            return null;
+
+        await CancelLoadedOrderAsync(order);
+        return AdminOrderDto.From(order);
+    }
+
+    private async Task CancelLoadedOrderAsync(Order order)
+    {
         if (order.Status == OrderStatus.Cancelled)
             throw new InvalidOperationException("This order is already cancelled.");
 
@@ -3178,7 +3539,6 @@ public class OrderService
         }
 
         await _orderRepository.CancelOrderAsync(order);
-        return OrderDto.From(order);
     }
 
     public async Task<PagedResult<AdminOrderSummaryDto>> GetAllForAdminAsync(string? status, int page, int pageSize)
@@ -3334,6 +3694,15 @@ public class OrderRepository : IOrderRepository
         return await _context.Orders
             .Include(o => o.User)
             .Include(o => o.Items)
+            .FirstOrDefaultAsync(o => o.Id == id);
+    }
+
+    public async Task<Order?> GetByIdForAdminWithProductsAsync(int id)
+    {
+        return await _context.Orders
+            .Include(o => o.User)
+            .Include(o => o.Items)
+                .ThenInclude(i => i.Product)
             .FirstOrDefaultAsync(o => o.Id == id);
     }
 
@@ -3583,6 +3952,29 @@ public class AdminOrdersController : ControllerBase
             return Conflict(new { message = ex.Message });
         }
     }
+
+    [HttpPost("{id}/cancel")]
+    [ProducesResponseType(typeof(AdminOrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AdminOrderDto>> Cancel(int id)
+    {
+        try
+        {
+            var cancelled = await _orderService.CancelForAdminAsync(id);
+
+            if (cancelled == null)
+                return NotFound(new { message = "Order not found." });
+
+            return Ok(cancelled);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
 }
 ```
 
@@ -3596,7 +3988,7 @@ public class AdminOrdersController : ControllerBase
   - Fade only the image tile + `+` button on out-of-stock cards (keep text/badge at full opacity for WCAG contrast).
   - Keep `AppColors.accent` (`#0083bf`) for icons/progress only; use `AppColors.primary` (`#00518a`) for text links.
   - Handle both `!item.isAvailable` and `item.quantity > item.stock` in Cart UI.
-  - Frosted Liquid Glass only on floating chrome (`AppBottomNav`, pinned Home search bar, `LoginScreen` card, Product Details floating back button + sticky bottom bar).
+  - Frosted Liquid Glass only on floating chrome (`AppBottomNav`, pinned Home search bar, `LoginScreen` card, Product Details floating back button + sticky bottom bar, Checkout/FakeCard sticky bottom bars).
 
 ---
 
@@ -3615,7 +4007,7 @@ Completed and verified in Swagger: clean JWT claims (`sub`, `email`, `name`, `ro
 
 ---
 
-## 19. Backend Batch 2 (Payments, Discounts & Concurrency) + Flutter F1–F3a (21 December 2026) **(DONE — LATEST)**
+## 19. Backend Batch 2 (Payments, Discounts & Concurrency) + Flutter F1–F3a (21 December 2026) **(DONE)**
 
 ### 19.1 Backend Batch 2 (`IbnSinaSolution`) — Verified in Swagger & Pushed to `origin/master`
 
@@ -3626,14 +4018,35 @@ Completed and verified in Swagger: clean JWT claims (`sub`, `email`, `name`, `ro
 | **Discounts** | Added `ProductPricing.cs`; updated Product & Cart DTOs/Services (`price`, `originalPrice`, `discountPercent`, `originalUnitPrice`, `totalSavings`); `OrderService.CheckoutAsync` snapshots discounted `unitPrice`. |
 | **Payments & Concurrency** | Added `PayOrderDto.cs`, `IPaymentService.cs`, `Infrastructure/Payments/FakePaymentService.cs`; added `POST /api/Orders/{id}/pay`; cancel auto-refunds paid orders (`Refunded`); admin blocked from shipping unpaid card orders (`409`); COD auto-marks `Paid` on `Delivered`; `OrderRepository.SaveChangesAsync` catches `DbUpdateConcurrencyException` (`409`). |
 
-### 19.2 Flutter App (`ibnsina_app`) — Completed Milestones
+### 19.2 Flutter App (`ibnsina_app`) — Completed F1–F3a + Part A
 
 - **Architecture:** Pragmatic MVVM with `Provider` (`screens/`, `widgets/`, `providers/`, `services/`, `models/`, `core/`). Separate Git repo from `IbnSinaSolution`. Connects to local backend via `adb reverse tcp:5055 tcp:5055`.
 - **F1 (Done):** Theme tokens, `ApiClient` (single-flight rotating refresh), `TokenStorage`, `AppBackground`, bounce scroll.
 - **F2 (Done):** Onboarding, Login (dual-mode), Register, Splash, session restore/offline recovery, `CustomerShell`, `AdminShell`.
 - **F3a + Part A (Done):** Home (logo row, transparent-header pinned Frosted Liquid Glass search bar, auto-advancing banner, categories, 2-column infinite-scroll grid, skeletons), Product Details (`Hero`, frosted back button & sticky bar), Cart tab + `CartProvider`, floating Frosted Liquid Glass capsule `AppBottomNav` with sliding active pill & haptics, `PopScope` swipe-back to Home, redesigned `AppEmptyState` with quick-jump category chips, custom adaptive app icon, and Android 12+ native splash (`#F3F3F3`).
 
-### 19.3 Complete current endpoint reference
+---
+
+## 20. Backend Batch 3 (Admin Products, Cancel & Dashboard Summary) + Flutter F3b (22 December 2026) **(DONE — LATEST)**
+
+### 20.1 Backend Batch 3 (`IbnSinaSolution`) — Verified in Swagger & Pushed to `origin/master`
+
+Zero SQL schema changes required.
+
+| Area | Changes |
+|---|---|
+| **Admin Products** | Added `AdminProductDto.cs` (includes `Description` and `IsActive`), `UpdateVisibilityDto.cs`; added `GetAdminPageAsync` (searchable, filterable by `isActive`, paged) & `GetLowStockAsync` (active items `<= LowStockThreshold`, sorted lowest stock first) to `IProductRepository` / `ProductRepository`; added `GetAllForAdminAsync`, `GetLowStockAsync`, `UpdateVisibilityAsync` to `ProductService`; fixed `ProductService.UpdateAsync` to use `GetByIdAsync` so hidden products can be edited; exposed `GET /api/admin/products`, `GET /api/admin/products/low-stock`, and `PUT /api/admin/products/{id}/visibility` on `AdminProductsController`. |
+| **Admin Cancel Order** | Added `GetByIdForAdminWithProductsAsync` to `IOrderRepository` / `OrderRepository`; extracted shared `CancelLoadedOrderAsync` in `OrderService` and added `CancelForAdminAsync`; exposed `POST /api/admin/orders/{id}/cancel` on `AdminOrdersController` (restores stock atomically, sets `Refunded` if `Paid`, returns `409` on repeat/non-pending/concurrency). |
+| **Admin Dashboard Summary** | Added `AdminSummaryDto.cs` (`OrderStatusCountsDto` + `AdminSummaryDto`), `IAdminSummaryRepository.cs`, `AdminSummaryRepository.cs`, `AdminSummaryService.cs`, and `AdminSummaryController.cs` (`GET /api/admin/summary`); registered both in `Program.cs`. Returns `pendingOrders`, `lowStockCount` (1..threshold), `outOfStockCount` (0), `totalSales` (`Delivered` orders only), `customerCount` (`Roles.User`), `ordersByStatus`, and `recentOrders` (last 5). |
+
+### 20.2 Flutter App (`ibnsina_app`) — Completed Milestone F3b + UX Polish
+
+- **Discount UI:** Extended `Product` and `Cart` models (`originalPrice`, `discountPercent`, `originalUnitPrice`, `totalSavings`); added `DiscountBadge` (`-XX%` in `AppColors.danger`); updated `ProductCard` (stacked crossed-out original price above red sale price), `ProductDetailScreen`, and `CartTab` (crossed-out line total + `"You save EGP XX.XX"` pill).
+- **Checkout & Fake Card Payment:** Added `CheckoutScreen` (prefilled address/phone, `saveAddress` + `AuthProvider.reloadProfile()`, Cash/Card radio, double-tap guard, switches `CustomerShell` to the **Orders** tab on order creation), `FakeCardScreen` (top-aligned card form with chained `FocusNode`s, demo note below form, sticky frosted bottom bar with Amount due + Pay button, live Visa/Mastercard `CardBrandBadge`, never stores/logs card data), and `input_formatters.dart` (16-digit card cap, `MM/YY` expiry cap, 11-digit phone cap across Checkout, Edit Profile, and Register).
+- **Orders & Profile:** Added `order.dart`, `OrderService`, `OrdersProvider`, `StatusChip`, `OrdersTab`, `OrderDetailScreen` (**Pay now**, **Cancel order** with refund/409 handling, resilient per-item **Order again**), `ProfileTab`, and `EditProfileScreen`. Verified on Samsung Galaxy S24 Ultra.
+- **Next:** Building **Milestone F4 (Admin Screens)** in Antigravity against the completed B3 API.
+
+### 20.3 Complete current endpoint reference
 
 | Method & Route | Auth | Purpose |
 |---|---|---|
@@ -3648,8 +4061,11 @@ Completed and verified in Swagger: clean JWT claims (`sub`, `email`, `name`, `ro
 | `GET /api/Categories` / `/{id}` | Public | List / get category |
 | `POST`/`PUT`/`DELETE /api/Categories` | Admin | Create / update / delete category (409 if has products) |
 | `GET /api/Products` / `/{id}` | Public | Paged active products (`price`, `originalPrice`, `discountPercent`, `stockStatus`) / detail |
-| `POST`/`PUT`/`DELETE /api/Products` | Admin | Create / update (incl. optional `discountPrice`, no stock) / soft-delete product |
+| `POST`/`PUT`/`DELETE /api/Products` | Admin | Create / update (incl. optional `discountPrice`, works on hidden products too, no stock) / soft-delete product |
+| `GET /api/admin/products` | Admin | Paged all products (active + hidden; `?search=&categoryId=&isActive=&page=&pageSize=`) |
+| `GET /api/admin/products/low-stock` | Admin | Active products with `stock <= LowStockThreshold` (incl. 0), sorted lowest stock first |
 | `PUT /api/admin/products/{id}/stock` | Admin | Update product stock safely (409 on concurrency) |
+| `PUT /api/admin/products/{id}/visibility` | Admin | Show or hide product (`{ "isActive": true/false }`, 409 on concurrency) |
 | `GET`/`POST`/`PUT`/`DELETE /api/Cart` | Bearer | Scoped cart CRUD (`unitPrice`, `originalUnitPrice`, `discountPercent`, `totalSavings`, `imageUrl`, `stock`, `isAvailable`, `itemCount`, `canCheckout`) |
 | `POST /api/Orders` | Bearer | Transactional checkout (`shippingAddress?`, `saveAddress`, `contactPhone?`, `paymentMethod`) |
 | `POST /api/Orders/{id}/pay` | Bearer | Pay pending `Card` order via `IPaymentService` (`400` on decline, `409` on invalid state/concurrency) |
@@ -3657,12 +4073,14 @@ Completed and verified in Swagger: clean JWT claims (`sub`, `email`, `name`, `ro
 | `POST /api/Orders/{id}/cancel` | Bearer | Cancel own `Pending` order, restore stock & refund if `Paid` (409 on invalid state/concurrency) |
 | `GET /api/admin/orders` / `/{id}` | Admin | Paged all orders (`?status=`) & detail with buyer + payment info |
 | `PUT /api/admin/orders/{id}/status` | Admin | Forward-only status update (`Pending` → `Shipped` → `Delivered`; blocks unpaid Card ship; auto-pays COD on `Delivered`) |
+| `POST /api/admin/orders/{id}/cancel` | Admin | Cancel any `Pending` order, restore stock & refund if `Paid` (409 on invalid state/concurrency) |
+| `GET /api/admin/summary` | Admin | Dashboard KPIs (`pendingOrders`, `lowStockCount`, `outOfStockCount`, `totalSales`, `customerCount`, `ordersByStatus`, `recentOrders`) |
 
-### 19.4 Complete solution file map
+### 20.4 Complete solution file map
 
 - **Domain:** `Constants/` (`OrderStatus.cs` 15.1, `PaymentMethods.cs` 15.1, `PaymentStatuses.cs` 15.1, `Roles.cs` 14.1, `StockStatus.cs` 7.2); `Entities/` (`CartItem.cs` 14.1, `Category.cs` 7.2, `Order.cs` 15.1, `OrderItem.cs` 15.1, `Product.cs` 7.2, `User.cs` 14.1).
-- **Application:** `DTOs/` (all 27 DTOs across 7.2, 14.1, 15.1); `Interfaces/` (all 8 interfaces across 7.2, 14.1, 15.1); `Services/` (`AuthService.cs` 14.1, `CartService.cs` 14.1, `CategoryService.cs` 7.2, `OrderService.cs` 15.1, `ProductPricing.cs` 7.2, `ProductService.cs` 7.2, `UserService.cs` 14.1, `ValidationService.cs` 7.2); `Settings/` (`InventorySettings.cs` 7.2).
-- **Infrastructure:** `Auth/` (`BCryptPasswordHasher.cs`, `JwtSettings.cs`, `JwtTokenService.cs` — all 14.1); `Data/` (`AppDbContext.cs`, `UtcDateTimeConverters.cs` — 14.1); `Payments/` (`FakePaymentService.cs` 15.1); `Repositories/` (`CartRepository.cs` 14.1, `CategoryRepository.cs` 7.2, `OrderRepository.cs` 15.1, `ProductRepository.cs` 7.2, `UserRepository.cs` 14.1).
-- **IbnSina (API):** `Controllers/` (`AdminOrdersController.cs` 15.1, `AdminProductsController.cs` 7.2, `AuthController.cs` 14.1, `CartController.cs` 14.1, `CategoriesController.cs` 7.2, `OrdersController.cs` 15.1, `ProductsController.cs` 7.2, `UsersController.cs` 14.1); `Extensions/` (`ClaimsPrincipalExtensions.cs` 14.1); `wwwroot/` (`swagger-auto-auth.js` 14.1, `images/products/`); `appsettings.json` & `Program.cs` (14.1).
+- **Application:** `DTOs/` (all 30 DTO files across 7.2, 14.1, 15.1); `Interfaces/` (all 9 interfaces across 7.2, 14.1, 15.1); `Services/` (`AdminSummaryService.cs` 7.2, `AuthService.cs` 14.1, `CartService.cs` 14.1, `CategoryService.cs` 7.2, `OrderService.cs` 15.1, `ProductPricing.cs` 7.2, `ProductService.cs` 7.2, `UserService.cs` 14.1, `ValidationService.cs` 7.2); `Settings/` (`InventorySettings.cs` 7.2).
+- **Infrastructure:** `Auth/` (`BCryptPasswordHasher.cs`, `JwtSettings.cs`, `JwtTokenService.cs` — all 14.1); `Data/` (`AppDbContext.cs`, `UtcDateTimeConverters.cs` — 14.1); `Payments/` (`FakePaymentService.cs` 15.1); `Repositories/` (`AdminSummaryRepository.cs` 7.2, `CartRepository.cs` 14.1, `CategoryRepository.cs` 7.2, `OrderRepository.cs` 15.1, `ProductRepository.cs` 7.2, `UserRepository.cs` 14.1).
+- **IbnSina (API):** `Controllers/` (`AdminOrdersController.cs` 15.1, `AdminProductsController.cs` 7.2, `AdminSummaryController.cs` 7.2, `AuthController.cs` 14.1, `CartController.cs` 14.1, `CategoriesController.cs` 7.2, `OrdersController.cs` 15.1, `ProductsController.cs` 7.2, `UsersController.cs` 14.1); `Extensions/` (`ClaimsPrincipalExtensions.cs` 14.1); `wwwroot/` (`swagger-auto-auth.js` 14.1, `images/products/`); `appsettings.json` & `Program.cs` (14.1).
 
 *End of PROJECT_CONTEXT.md*

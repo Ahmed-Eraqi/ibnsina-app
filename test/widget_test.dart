@@ -7,17 +7,23 @@ import 'package:ibnsina_app/core/utils/formatters.dart';
 import 'package:ibnsina_app/core/utils/input_formatters.dart';
 import 'package:ibnsina_app/core/utils/validators.dart';
 import 'package:ibnsina_app/main.dart';
+import 'package:ibnsina_app/models/admin_models.dart';
 import 'package:ibnsina_app/models/cart.dart';
 import 'package:ibnsina_app/models/category.dart';
 import 'package:ibnsina_app/models/order.dart';
 import 'package:ibnsina_app/models/paged_result.dart';
 import 'package:ibnsina_app/models/product.dart';
 import 'package:ibnsina_app/models/user.dart';
+import 'package:ibnsina_app/providers/admin_provider.dart';
 import 'package:ibnsina_app/providers/auth_provider.dart';
 import 'package:ibnsina_app/providers/cart_provider.dart';
 import 'package:ibnsina_app/providers/orders_provider.dart';
+import 'package:ibnsina_app/screens/admin/admin_categories_screen.dart';
+import 'package:ibnsina_app/screens/admin/admin_product_form_screen.dart';
+import 'package:ibnsina_app/screens/admin/admin_products_tab.dart';
 import 'package:ibnsina_app/screens/checkout/checkout_screen.dart';
 import 'package:ibnsina_app/screens/checkout/fake_card_screen.dart';
+import 'package:ibnsina_app/services/admin_service.dart';
 import 'package:ibnsina_app/services/auth_service.dart';
 import 'package:ibnsina_app/services/cart_service.dart';
 import 'package:ibnsina_app/services/category_service.dart';
@@ -57,8 +63,9 @@ class _InMemoryTokenStorage extends TokenStorage {
 }
 
 class _FakeCategoryService extends CategoryService {
-  _FakeCategoryService(this.items)
-      : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
+  _FakeCategoryService(List<Category> initialItems)
+      : items = List<Category>.from(initialItems),
+        super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
 
   final List<Category> items;
   int getAllCalls = 0;
@@ -66,7 +73,7 @@ class _FakeCategoryService extends CategoryService {
   @override
   Future<List<Category>> getAll() async {
     getAllCalls++;
-    return items;
+    return List<Category>.from(items);
   }
 }
 
@@ -152,6 +159,155 @@ class _FakeOrderService extends OrderService {
   @override
   Future<OrderDetail> getById(int orderId) async {
     return createdOrder!;
+  }
+}
+
+class _FakeAdminService extends AdminService {
+  _FakeAdminService({
+    AdminSummary? summary,
+    List<AdminProduct>? products,
+    this.productsTotal,
+    this.categoryStore,
+    this.createCategoryError,
+    this.deleteCategoryError,
+  })  : _summary = summary ??
+            const AdminSummary(
+              pendingOrders: 2,
+              lowStockCount: 3,
+              outOfStockCount: 1,
+              totalSales: 1250.5,
+              customerCount: 14,
+              ordersByStatus: OrderStatusCounts(
+                pending: 2,
+                shipped: 1,
+                delivered: 5,
+                cancelled: 1,
+              ),
+              recentOrders: [],
+            ),
+        _products = products ?? const [],
+        super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
+
+  final AdminSummary _summary;
+  final List<AdminProduct> _products;
+  final int? productsTotal;
+  final List<Category>? categoryStore;
+  ApiException? createCategoryError;
+  ApiException? deleteCategoryError;
+
+  int getSummaryCalls = 0;
+  int getProductsCalls = 0;
+  double? lastUpdatedDiscountPrice = -1;
+  double? lastUpdatedRegularPrice;
+
+  @override
+  Future<AdminSummary> getSummary() async {
+    getSummaryCalls++;
+    return _summary;
+  }
+
+  @override
+  Future<PagedResult<AdminOrderSummary>> getOrders({
+    String? status,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    return PagedResult<AdminOrderSummary>(
+      items: const [],
+      total: 0,
+      page: page,
+      pageSize: pageSize,
+    );
+  }
+
+  @override
+  Future<PagedResult<AdminProduct>> getProducts({
+    String? search,
+    int? categoryId,
+    bool? isActive,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    getProductsCalls++;
+    return PagedResult<AdminProduct>(
+      items: page == 1 ? _products : const [],
+      total: productsTotal ?? _products.length,
+      page: page,
+      pageSize: pageSize,
+    );
+  }
+
+  @override
+  Future<List<User>> getUsers() async => const [];
+
+  @override
+  Future<Category> createCategory({
+    required String name,
+    String? description,
+  }) async {
+    if (createCategoryError != null) throw createCategoryError!;
+    final created = Category(
+      id: (categoryStore?.length ?? 0) + 10,
+      name: name.trim(),
+      description:
+          (description == null || description.trim().isEmpty)
+              ? null
+              : description.trim(),
+    );
+    categoryStore?.add(created);
+    return created;
+  }
+
+  @override
+  Future<Category> updateCategory(
+    int categoryId, {
+    required String name,
+    String? description,
+  }) async {
+    final updated = Category(
+      id: categoryId,
+      name: name.trim(),
+      description:
+          (description == null || description.trim().isEmpty)
+              ? null
+              : description.trim(),
+    );
+    if (categoryStore != null) {
+      final idx = categoryStore!.indexWhere((c) => c.id == categoryId);
+      if (idx >= 0) categoryStore![idx] = updated;
+    }
+    return updated;
+  }
+
+  @override
+  Future<void> deleteCategory(int categoryId) async {
+    if (deleteCategoryError != null) throw deleteCategoryError!;
+    categoryStore?.removeWhere((c) => c.id == categoryId);
+  }
+
+  @override
+  Future<Product> updateProduct({
+    required int productId,
+    required String name,
+    String? description,
+    required double price,
+    double? discountPrice,
+    required int categoryId,
+    String? imageUrl,
+  }) async {
+    lastUpdatedRegularPrice = price;
+    lastUpdatedDiscountPrice = discountPrice;
+    return Product(
+      id: productId,
+      name: name,
+      description: description,
+      price: discountPrice ?? price,
+      originalPrice: discountPrice != null ? price : null,
+      stock: 10,
+      category: 'Pain Relief',
+      categoryId: categoryId,
+      stockStatus: 'Low',
+    );
   }
 }
 
@@ -521,6 +677,8 @@ void main() {
     );
     final cartProvider = CartProvider(cartService: cartService);
     final ordersProvider = OrdersProvider(orderService: orderService);
+    final adminService = _FakeAdminService();
+    final adminProvider = AdminProvider(adminService: adminService);
     await authProvider.init();
 
     final categoryService = _FakeCategoryService(const [
@@ -543,10 +701,12 @@ void main() {
         authProvider: authProvider,
         cartProvider: cartProvider,
         ordersProvider: ordersProvider,
+        adminProvider: adminProvider,
         categoryService: categoryService,
         productService: productService,
         cartService: cartService,
         orderService: orderService,
+        adminService: adminService,
       ),
     );
     await tester.pumpAndSettle();
@@ -593,6 +753,8 @@ void main() {
     );
     final cartProvider = CartProvider(cartService: cartService);
     final ordersProvider = OrdersProvider(orderService: orderService);
+    final adminService = _FakeAdminService();
+    final adminProvider = AdminProvider(adminService: adminService);
     await authProvider.init();
 
     await tester.pumpWidget(
@@ -600,10 +762,12 @@ void main() {
         authProvider: authProvider,
         cartProvider: cartProvider,
         ordersProvider: ordersProvider,
+        adminProvider: adminProvider,
         categoryService: _FakeCategoryService(const []),
         productService: _FakeProductService(const []),
         cartService: cartService,
         orderService: orderService,
+        adminService: adminService,
       ),
     );
     await tester.pumpAndSettle();
@@ -648,23 +812,29 @@ void main() {
     );
     final cartProvider = CartProvider(cartService: cartService);
     final ordersProvider = OrdersProvider(orderService: orderService);
+    final adminService = _FakeAdminService();
+    final adminProvider = AdminProvider(adminService: adminService);
     await authProvider.init();
+    adminProvider.syncWithAuth(authProvider.user);
 
     await tester.pumpWidget(
       IbnSinaApp(
         authProvider: authProvider,
         cartProvider: cartProvider,
         ordersProvider: ordersProvider,
+        adminProvider: adminProvider,
         categoryService: _FakeCategoryService(const []),
         productService: _FakeProductService(const []),
         cartService: cartService,
         orderService: orderService,
+        adminService: adminService,
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Admin Portal'), findsOneWidget);
+    expect(find.text('Admin Dashboard'), findsOneWidget);
     expect(find.text('IbnSina Admin'), findsOneWidget);
+    expect(find.text('EGP 1250.50'), findsOneWidget);
 
     await tester.tap(find.text('Switch to shopping'));
     await tester.pumpAndSettle();
@@ -698,9 +868,12 @@ void main() {
     );
     final cartProvider = CartProvider(cartService: cartService);
     final ordersProvider = OrdersProvider(orderService: orderService);
+    final adminService = _FakeAdminService();
+    final adminProvider = AdminProvider(adminService: adminService);
     await authProvider.init();
     cartProvider.syncWithAuth(authProvider.user);
     ordersProvider.syncWithAuth(authProvider.user);
+    adminProvider.syncWithAuth(authProvider.user);
 
     final categoryService = _FakeCategoryService(const [
       Category(id: 1, name: 'Pain Relief'),
@@ -732,10 +905,12 @@ void main() {
         authProvider: authProvider,
         cartProvider: cartProvider,
         ordersProvider: ordersProvider,
+        adminProvider: adminProvider,
         categoryService: categoryService,
         productService: productService,
         cartService: cartService,
         orderService: orderService,
+        adminService: adminService,
       ),
     );
     await tester.pumpAndSettle();
@@ -779,6 +954,8 @@ void main() {
     );
     final cartProvider = CartProvider(cartService: cartService);
     final ordersProvider = OrdersProvider(orderService: orderService);
+    final adminService = _FakeAdminService();
+    final adminProvider = AdminProvider(adminService: adminService);
     await authProvider.init();
 
     await tester.pumpWidget(
@@ -786,10 +963,12 @@ void main() {
         authProvider: authProvider,
         cartProvider: cartProvider,
         ordersProvider: ordersProvider,
+        adminProvider: adminProvider,
         categoryService: _FakeCategoryService(const []),
         productService: _FakeProductService(const []),
         cartService: cartService,
         orderService: orderService,
+        adminService: adminService,
       ),
     );
     await tester.pumpAndSettle();
@@ -1032,5 +1211,327 @@ void main() {
     expect(tester.getSize(mcFinder).width, lessThanOrEqualTo(48));
     expect(find.text('VISA'), findsNothing);
     expect(cardEditable.controller.text, '5200 1234 5678 9012');
+  });
+
+  test('AdminSummary, AdminOrderDetail, and AdminProduct parse Batch 3 DTOs',
+      () {
+    final summary = AdminSummary.fromJson({
+      'pendingOrders': 3,
+      'lowStockCount': 4,
+      'outOfStockCount': 2,
+      'totalSales': 4500.75,
+      'customerCount': 18,
+      'ordersByStatus': {
+        'pending': 3,
+        'shipped': 2,
+        'delivered': 9,
+        'cancelled': 1,
+      },
+      'recentOrders': [
+        {
+          'id': 20,
+          'orderNumber': 'ORD-20261222-999999',
+          'orderDate': '2026-12-22T10:00:00Z',
+          'status': 'Pending',
+          'totalAmount': 215,
+          'itemCount': 2,
+          'paymentMethod': 'Card',
+          'paymentStatus': 'Unpaid',
+          'customerName': 'Mariam Hassan',
+          'customerEmail': 'mariam@example.com',
+          'customerPhone': '01012345678',
+        },
+      ],
+    });
+
+    expect(summary.totalSales, 4500.75);
+    expect(summary.ordersByStatus.delivered, 9);
+    expect(summary.recentOrders.single.customerName, 'Mariam Hassan');
+
+    final unpaidCardOrder = AdminOrderDetail.fromJson({
+      'id': 20,
+      'orderNumber': 'ORD-20261222-999999',
+      'orderDate': '2026-12-22T10:00:00Z',
+      'status': 'Pending',
+      'totalAmount': 215,
+      'shippingAddress': '12 Nile St, Cairo',
+      'contactPhone': '01012345678',
+      'paymentMethod': 'Card',
+      'paymentStatus': 'Unpaid',
+      'paymentReference': null,
+      'customerName': 'Mariam Hassan',
+      'customerEmail': 'mariam@example.com',
+      'customerPhone': '01012345678',
+      'items': const [],
+    });
+
+    expect(unpaidCardOrder.isBlockedFromShipping, isTrue);
+    expect(unpaidCardOrder.nextStatus, 'Shipped');
+
+    // Discounted AdminProduct: regularPrice comes from originalPrice, discountPrice from price
+    final discounted = AdminProduct.fromJson({
+      'id': 1,
+      'name': 'Centrum',
+      'description': 'Daily vitamins',
+      'price': 172,
+      'originalPrice': 215,
+      'discountPercent': 20,
+      'stock': 8,
+      'category': 'Vitamins',
+      'categoryId': 2,
+      'imageUrl': null,
+      'stockStatus': 'Low',
+      'isActive': true,
+    });
+    expect(discounted.regularPrice, 215);
+    expect(discounted.discountPrice, 172);
+
+    // Non-discounted AdminProduct: regularPrice comes from price, discountPrice is null
+    final regular = AdminProduct.fromJson({
+      'id': 2,
+      'name': 'Panadol',
+      'description': null,
+      'price': 38,
+      'originalPrice': null,
+      'discountPercent': null,
+      'stock': 30,
+      'category': 'Pain Relief',
+      'categoryId': 1,
+      'imageUrl': null,
+      'stockStatus': 'InStock',
+      'isActive': false,
+    });
+    expect(regular.regularPrice, 38);
+    expect(regular.discountPrice, isNull);
+    expect(regular.isActive, isFalse);
+  });
+
+  test('AdminProvider never fetches for non-admin users and clears on logout',
+      () async {
+    final adminService = _FakeAdminService();
+    final adminProvider = AdminProvider(adminService: adminService);
+
+    final customer = User(
+      id: 9,
+      fullName: 'Regular Customer',
+      email: 'user@example.com',
+      role: 'User',
+      createdAt: DateTime.utc(2026, 12, 1),
+    );
+    adminProvider.syncWithAuth(customer);
+    await Future<void>.delayed(Duration.zero);
+    expect(adminService.getSummaryCalls, 0);
+    expect(adminProvider.summary, isNull);
+
+    final admin = User(
+      id: 1,
+      fullName: 'IbnSina Admin',
+      email: 'admin@ibnsina.com',
+      role: 'Admin',
+      createdAt: DateTime.utc(2026, 12, 1),
+    );
+    adminProvider.syncWithAuth(admin);
+    adminProvider.syncWithAuth(admin);
+    await Future<void>.delayed(Duration.zero);
+    expect(adminService.getSummaryCalls, 1);
+    expect(adminProvider.summary, isNotNull);
+
+    adminProvider.syncWithAuth(null);
+    expect(adminProvider.summary, isNull);
+  });
+
+  testWidgets(
+      'AdminProductFormScreen prefills regular/discount prices and sends null when cleared',
+      (tester) async {
+    final adminService = _FakeAdminService();
+    final adminProvider = AdminProvider(adminService: adminService);
+    const existing = AdminProduct(
+      id: 5,
+      name: 'Centrum Adults',
+      description: 'Daily vitamins',
+      price: 172,
+      originalPrice: 215,
+      discountPercent: 20,
+      stock: 10,
+      category: 'Vitamins',
+      categoryId: 2,
+      stockStatus: 'Low',
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AdminProvider>.value(
+        value: adminProvider,
+        child: MaterialApp(
+          home: AdminProductFormScreen(
+            adminService: adminService,
+            categories: const [
+              Category(id: 1, name: 'Pain Relief'),
+              Category(id: 2, name: 'Vitamins'),
+            ],
+            existingProduct: existing,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Prefills regular price (215) and discount price (172) from AdminProductDto
+    expect(find.text('215'), findsOneWidget);
+    expect(find.text('172'), findsOneWidget);
+
+    // Clear the discount price field and save -> sends discountPrice: null (never 0)
+    final discountField = find.byType(TextFormField).at(3);
+    await tester.enterText(discountField, '');
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    expect(adminService.lastUpdatedRegularPrice, 215);
+    expect(adminService.lastUpdatedDiscountPrice, isNull);
+  });
+
+  testWidgets(
+      'AdminProductsTab hides bottom loading spinner when all items are loaded',
+      (tester) async {
+    const items = [
+      AdminProduct(
+        id: 1,
+        name: 'Panadol 500mg',
+        price: 38,
+        stock: 25,
+        category: 'Pain Relief',
+        categoryId: 1,
+        stockStatus: 'InStock',
+        isActive: true,
+      ),
+      AdminProduct(
+        id: 2,
+        name: 'Centrum Adults',
+        price: 172,
+        originalPrice: 215,
+        discountPercent: 20,
+        stock: 8,
+        category: 'Vitamins',
+        categoryId: 2,
+        stockStatus: 'Low',
+        isActive: true,
+      ),
+    ];
+    final adminService = _FakeAdminService(
+      products: items,
+      productsTotal: items.length,
+    );
+    final categoryService = _FakeCategoryService(const [
+      Category(id: 1, name: 'Pain Relief'),
+      Category(id: 2, name: 'Vitamins'),
+    ]);
+    final adminProvider = AdminProvider(adminService: adminService);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AdminProvider>.value(
+        value: adminProvider,
+        child: MaterialApp(
+          home: Scaffold(
+            body: AdminProductsTab(
+              adminService: adminService,
+              categoryService: categoryService,
+              categories: categoryService.items,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Panadol 500mg'), findsOneWidget);
+    expect(find.text('Centrum Adults'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    // Dragging past the bottom must not trigger an extra page load or spinner.
+    await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(adminService.getProductsCalls, 1);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets(
+      'AdminCategoriesScreen handles duplicate-name 409, non-empty delete 409, and live sync',
+      (tester) async {
+    final categoryService = _FakeCategoryService(const [
+      Category(id: 1, name: 'Pain Relief', description: 'Tablets and syrups'),
+    ]);
+    final adminService = _FakeAdminService(
+      categoryStore: categoryService.items,
+      createCategoryError: const ApiException(
+        statusCode: 409,
+        message: 'A category with this name already exists.',
+      ),
+      deleteCategoryError: const ApiException(
+        statusCode: 409,
+        message: 'This category still has products. Move or remove them first.',
+      ),
+    );
+    final adminProvider = AdminProvider(adminService: adminService);
+    var syncCalls = 0;
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AdminProvider>.value(
+        value: adminProvider,
+        child: MaterialApp(
+          home: AdminCategoriesScreen(
+            adminService: adminService,
+            categoryService: categoryService,
+            onCategoriesChanged: () => syncCalls++,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pain Relief'), findsOneWidget);
+    expect(find.text('Tablets and syrups'), findsOneWidget);
+
+    // 1. Add duplicate category -> shows inline 409 Conflict error
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Pain Relief');
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('A category with this name already exists.'),
+      findsOneWidget,
+    );
+
+    // Clear the error and create a unique category -> updates list & notifies parent
+    adminService.createCategoryError = null;
+    await tester.enterText(find.byType(TextFormField).first, 'First Aid');
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(find.text('First Aid'), findsOneWidget);
+    expect(syncCalls, 1);
+
+    // 2. Rename category -> updates list, notifies parent, and bumps AdminProvider.productsVersion
+    final initialVersion = adminProvider.productsVersion;
+    await tester.tap(find.text('Edit').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'Pain & Fever Relief',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pain & Fever Relief'), findsOneWidget);
+    expect(syncCalls, 2);
+    expect(adminProvider.productsVersion, initialVersion + 1);
+
+    // 3. Delete category that still has products -> shows inline 409 Conflict message
+    await tester.tap(find.text('Delete').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('This category still has products. Move or remove them first.'),
+      findsOneWidget,
+    );
   });
 }

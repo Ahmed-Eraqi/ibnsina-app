@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'core/network/api_client.dart';
 import 'core/network/token_storage.dart';
 import 'core/theme/app_theme.dart';
+import 'providers/admin_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
 import 'providers/orders_provider.dart';
@@ -13,6 +14,7 @@ import 'screens/auth/login_screen.dart';
 import 'screens/home/customer_shell.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'screens/onboarding/splash_screen.dart';
+import 'services/admin_service.dart';
 import 'services/auth_service.dart';
 import 'services/cart_service.dart';
 import 'services/category_service.dart';
@@ -46,6 +48,7 @@ Future<void> main() async {
   final productService = ProductService(apiClient);
   final cartService = CartService(apiClient);
   final orderService = OrderService(apiClient);
+  final adminService = AdminService(apiClient);
 
   final authProvider = AuthProvider(
     authService: authService,
@@ -54,12 +57,15 @@ Future<void> main() async {
   );
   final cartProvider = CartProvider(cartService: cartService);
   final ordersProvider = OrdersProvider(orderService: orderService);
+  final adminProvider = AdminProvider(adminService: adminService);
 
-  // Sync cart and orders cleanly once per logged-in user id, and clear on logout/session expiry.
+  // Sync customer & admin providers cleanly once per user id, and clear on logout/expiry.
+  // AdminProvider strictly skips fetching unless user.isAdmin == true (zero 403s for customers).
   authProvider.addListener(() {
     final user = authProvider.user;
     cartProvider.syncWithAuth(user);
     ordersProvider.syncWithAuth(user);
+    adminProvider.syncWithAuth(user);
   });
 
   authProvider.init();
@@ -69,10 +75,12 @@ Future<void> main() async {
       authProvider: authProvider,
       cartProvider: cartProvider,
       ordersProvider: ordersProvider,
+      adminProvider: adminProvider,
       categoryService: categoryService,
       productService: productService,
       cartService: cartService,
       orderService: orderService,
+      adminService: adminService,
     ),
   );
 }
@@ -83,19 +91,23 @@ class IbnSinaApp extends StatelessWidget {
     required this.authProvider,
     required this.cartProvider,
     required this.ordersProvider,
+    required this.adminProvider,
     required this.categoryService,
     required this.productService,
     required this.cartService,
     required this.orderService,
+    required this.adminService,
   });
 
   final AuthProvider authProvider;
   final CartProvider cartProvider;
   final OrdersProvider ordersProvider;
+  final AdminProvider adminProvider;
   final CategoryService categoryService;
   final ProductService productService;
   final CartService cartService;
   final OrderService orderService;
+  final AdminService adminService;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +116,7 @@ class IbnSinaApp extends StatelessWidget {
         ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
         ChangeNotifierProvider<CartProvider>.value(value: cartProvider),
         ChangeNotifierProvider<OrdersProvider>.value(value: ordersProvider),
+        ChangeNotifierProvider<AdminProvider>.value(value: adminProvider),
       ],
       child: MaterialApp(
         title: 'IbnSina Pharma',
@@ -115,6 +128,7 @@ class IbnSinaApp extends StatelessWidget {
           productService: productService,
           cartService: cartService,
           orderService: orderService,
+          adminService: adminService,
         ),
       ),
     );
@@ -128,12 +142,14 @@ class _AppRoot extends StatelessWidget {
     required this.productService,
     required this.cartService,
     required this.orderService,
+    required this.adminService,
   });
 
   final CategoryService categoryService;
   final ProductService productService;
   final CartService cartService;
   final OrderService orderService;
+  final AdminService adminService;
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +172,11 @@ class _AppRoot extends StatelessWidget {
         fromOnboarding: true,
       );
     } else if (auth.inAdminView) {
-      screen = const AdminShell(key: ValueKey('root_admin'));
+      screen = AdminShell(
+        key: const ValueKey('root_admin'),
+        adminService: adminService,
+        categoryService: categoryService,
+      );
     } else {
       screen = CustomerShell(
         key: const ValueKey('root_customer'),

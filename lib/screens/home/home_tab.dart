@@ -125,17 +125,23 @@ class _HomeTabState extends State<HomeTab> {
     required bool reset,
     bool showSkeleton = true,
   }) async {
+    // Check load-more guards BEFORE bumping _requestGeneration so scroll events
+    // during an active load can never orphan the in-flight request.
+    if (!reset && (_isLoading || _isLoadingMore || !_hasMore)) return;
+
     final generation = ++_requestGeneration;
 
     if (reset) {
       if (showSkeleton) {
         setState(() {
           _isLoading = true;
+          _isLoadingMore = false;
           _errorMessage = null;
         });
+      } else if (_isLoadingMore) {
+        setState(() => _isLoadingMore = false);
       }
     } else {
-      if (_isLoadingMore || !_hasMore) return;
       setState(() => _isLoadingMore = true);
     }
 
@@ -152,10 +158,14 @@ class _HomeTabState extends State<HomeTab> {
       // Ignore stale responses if the user changed search or category mid-flight.
       if (!mounted || generation != _requestGeneration) return;
 
+      final nextProducts =
+          reset ? result.items : [..._products, ...result.items];
+
       setState(() {
-        _products = reset ? result.items : [..._products, ...result.items];
+        _products = nextProducts;
         _currentPage = result.page;
-        _hasMore = result.hasMore;
+        _hasMore =
+            nextProducts.length < result.total && result.items.isNotEmpty;
         _isLoading = false;
         _isLoadingMore = false;
         _errorMessage = null;

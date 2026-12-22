@@ -1,7 +1,7 @@
 # IbnSina Pharma: Flutter App Plan
 
-Last updated: 21 December 2026  
-Status: Backend Batch 1 & Batch 2 + Flutter F1, F2, F3a & F3b complete; ready for Backend B3 / Flutter F4
+Last updated: 22 December 2026  
+Status: Backend Batch 1, 2 & 3 + Flutter F1, F2, F3a, F3b & F4 complete; ready for Flutter F5 (Polish)
 
 This file is the single source of truth for the Android app and for the remaining backend changes it needs. Anything marked **(proposed)** is a suggestion that has not been confirmed. Everything else is decided.
 
@@ -83,6 +83,7 @@ First version includes:
 - **Dashboard:** pending orders, low-stock and out-of-stock counts, **total sales (EGP, `Delivered` orders only)**, number of customers, last 5 orders, order counts by status.
 - **Orders:** list with status filter, details (buyer name, email, phone, contact phone, payment method/status/reference), change status forward only (`Pending -> Shipped -> Delivered`), and **cancel while `Pending`** (restoring stock in one transaction).
 - **Products:** list including hidden ones, search, add and edit (name, description, price, **optional discount price** validated `> 0` and `< price`, category dropdown, image URL, visible switch), show or hide, stock adjust (`PUT /api/admin/products/{id}/stock`).
+- **Categories:** manage product categories (`GET/POST/PUT/DELETE /api/Categories`) — add, rename/edit description, and delete (surfacing `409 Conflict` for duplicate names or categories still assigned to products), reachable from Admin Products.
 - **Low stock** list (Low and Out).
 - **Users:** list, change role (cannot change own role).
 - Admin bottom bar **(proposed):** Dashboard, Orders, Products, Users. Low stock reachable from the dashboard.
@@ -144,14 +145,14 @@ Error shapes the app must handle: `{ "message": "..." }` for 400 (`ArgumentExcep
 - [x] **Cancel refund, unpaid card guard & COD auto-paid:** cancel refunds paid orders (`PaymentStatus = Refunded`), admin cannot ship unpaid Card orders (`409`), marking a `CashOnDelivery` order `Delivered` sets `PaymentStatus = Paid`, and `OrderRepository.SaveChangesAsync` catches `DbUpdateConcurrencyException` (`409`).
 - [ ] **Update Postman:** add tests for new checkout body, pay, cancel refund, discounts, and admin 403 checks.
 
-### Batch 3: before the admin screens (F4)
+### Batch 3: complete (verified in Swagger)
 - [x] `GET /api/admin/orders?status=&page=`, `GET /api/admin/orders/{id}` (includes buyer name, email, phone, contact phone, payment fields).
 - [x] `PUT /api/admin/orders/{id}/status` (forward only: `Pending -> Shipped -> Delivered`, COD auto-paid on Delivered, unpaid Card blocked from Shipped).
 - [x] `PUT /api/admin/products/{id}/stock` for stock adjustments.
-- [ ] **Admin cancel:** `POST /api/admin/orders/{id}/cancel` (while `Pending`, restores stock in one transaction, sets `Refunded` if paid card order).
-- [ ] `GET /api/admin/products` (includes hidden, search, paged) and show/hide toggle.
-- [ ] `GET /api/admin/products/low-stock` (stock <= 20, including 0).
-- [ ] `GET /api/admin/summary`: pending orders, low-stock count, out-of-stock count, **total sales (`Delivered` orders only)**, customers, last 5 orders, counts by status.
+- [x] **Admin cancel:** `POST /api/admin/orders/{id}/cancel` (while `Pending`, restores stock in one transaction, sets `Refunded` if paid card order).
+- [x] `GET /api/admin/products` (includes hidden, search, paged) and `PUT /api/admin/products/{id}/visibility` show/hide toggle.
+- [x] `GET /api/admin/products/low-stock` (stock <= 20, including 0).
+- [x] `GET /api/admin/summary`: pending orders, low-stock count, out-of-stock count, **total sales (`Delivered` orders only)**, customers, last 5 orders, counts by status.
 - [x] Everything under `/api/admin` has `[Authorize(Roles = Roles.Admin)]`.
 
 ---
@@ -261,7 +262,7 @@ display 28/800, title 22/800, heading 18/700, body 15/400, label 13/700, caption
 
 ## 6. Roadmap
 
-Order: **B1 (Done)** -> **F1 (Done)** -> **F2 (Done)** -> **F3a + Part A (Done)** -> **B2 (Done)** -> **F3b (Done)** -> B3 -> F4 -> F5. Each step ends with something the learner can run.
+Order: **B1 (Done)** -> **F1 (Done)** -> **F2 (Done)** -> **F3a + Part A (Done)** -> **B2 (Done)** -> **F3b (Done)** -> **B3 (Done)** -> **F4 (Done)** -> F5. Each step ends with something the learner can run.
 
 | Step | What | Done when |
 |---|---|---|
@@ -271,8 +272,8 @@ Order: **B1 (Done)** -> **F1 (Done)** -> **F2 (Done)** -> **F3a + Part A (Done)*
 | **F3a** | **Done.** Home (logo row, pinned frosted search, placeholder slider, category buttons, grid, skeleton), product page, cart with badge, Frosted Liquid Glass chrome, plus Part A (adaptive icon, Android 12+ splash, `PopScope`, `AppEmptyState`) | Browse, search, filter, open a product, add to cart as guest and logged in. |
 | **B2** | **Done.** Payment fields (`PaymentMethod`, `PaymentStatus`, `ContactPhone`, `PaymentReference`, `Orders.RowVersion`), `IPaymentService`/`FakePaymentService`, `POST /api/Orders/{id}/pay`, refund on cancel, COD auto-paid, unpaid card guard, and `Product.DiscountPrice` + `Cart.totalSavings` | Verified in Swagger and pushed to GitHub. |
 | **F3b** | **Done.** Checkout (address, phone, Cash/Card), fake card screen, orders, order details, cancel, order again, profile with edit, plus red discount badges/strikethrough prices on Product Cards, Product Details & Cart (`You save EGP XX.XX`) | Place cash and card orders, cancel one, order again, edit phone and address, see discounts live. |
-| **B3** | Remaining backend batch 3 (admin cancel, admin products/low-stock/summary) | All admin endpoints work in Swagger and Postman. |
-| **F4** | Admin: dashboard, orders, products (with optional discount price), low stock, users, switch buttons | An admin manages the whole catalog and orders from the phone. |
+| **B3** | **Done.** Remaining backend batch 3 (admin cancel, admin products/low-stock/visibility/summary) | Verified in Swagger and pushed to GitHub. |
+| **F4** | **Done.** Admin: dashboard, orders, products (with optional discount price), low stock, users, switch buttons | An admin manages the whole catalog and orders from the phone. |
 | **F5** | Polish: real slider/onboarding images, offline fonts, README, screenshots, hosting decision, demo script | Clean install on a phone runs the full demo. |
 
 ### Test checklist for the demo
