@@ -72,11 +72,15 @@ class _CustomerShellState extends State<CustomerShell> {
   }
 
   Future<void> _openLogin() async {
-    await Navigator.of(context).push<bool>(
+    final result = await Navigator.of(context).push<AuthResult>(
       MaterialPageRoute(
         builder: (_) => const LoginScreen(fromOnboarding: false),
       ),
     );
+    if (!mounted) return;
+    if (result == AuthResult.browseHome) {
+      setState(() => _currentTab = 0);
+    }
   }
 
   Future<void> _openCheckout() async {

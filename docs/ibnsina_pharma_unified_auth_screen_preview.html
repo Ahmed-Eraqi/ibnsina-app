@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IbnSina Pharma — Unified Auth Screen Preview</title>
+
+  <!-- Google Fonts: Nunito + Material Symbols Rounded -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0,0"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Nunito', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            primary: '#00518a',
+            primaryEnd: '#006aa8',
+            accent: '#0083bf',
+            skyBrand: '#57c1e9',
+            bgCanvas: '#f3f3f3',
+            surface: '#ffffff',
+            ink: '#1b2733',
+            inkSecondary: '#5f6b7a',
+            borderLight: '#e3e6ea',
+            danger: '#b3261e',
+          },
+          boxShadow: {
+            card: '0 8px 24px rgba(0, 30, 60, 0.08)',
+            phone: '0 24px 60px rgba(0, 30, 60, 0.16), 0 4px 14px rgba(0, 30, 60, 0.08)',
+            pill: '0 2px 8px rgba(0, 30, 60, 0.10)',
+            logo: '0 10px 24px rgba(0, 24, 48, 0.22)',
+          },
+          borderRadius: {
+            large: '28px',
+            medium: '20px',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Nunito', system-ui, sans-serif;
+      background-color: #f3f3f3;
+      background-image:
+        radial-gradient(circle at 8% 8%, rgba(87, 193, 233, 0.22) 0%, transparent 42%),
+        radial-gradient(circle at 92% 14%, rgba(0, 131, 191, 0.12) 0%, transparent 38%),
+        radial-gradient(circle at 85% 92%, rgba(77, 95, 171, 0.14) 0%, transparent 44%);
+      background-attachment: fixed;
+      color: #1b2733;
+    }
+
+    .material-symbols-rounded {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+      user-select: none;
+    }
+
+    .auth-gradient-header {
+      background:
+        radial-gradient(circle at 92% 12%, rgba(87, 193, 233, 0.20) 0%, transparent 52%),
+        linear-gradient(135deg, #00518a 0%, #006aa8 100%);
+    }
+
+    .btn-primary-gradient {
+      background: linear-gradient(135deg, #00518a 0%, #006aa8 100%);
+      transition: transform 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+    }
+
+    .btn-primary-gradient:hover {
+      box-shadow: 0 10px 22px rgba(0, 81, 138, 0.28);
+    }
+
+    .btn-primary-gradient:active {
+      transform: scale(0.985);
+    }
+
+    .auth-input {
+      border: 1.5px solid #e3e6ea;
+      border-radius: 20px;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .auth-input:focus-within {
+      border-color: #00518a;
+      box-shadow: 0 0 0 3px rgba(0, 81, 138, 0.10);
+    }
+
+    .seg-indicator {
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .phone-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .phone-scroll::-webkit-scrollbar-thumb {
+      background: rgba(95, 107, 122, 0.22);
+      border-radius: 999px;
+    }
+
+    .toast-anim {
+      transition: opacity 200ms ease, transform 200ms ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Top Presentation Header -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-white/80 border-b border-borderLight">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-[14px] bg-white shadow-card border border-borderLight flex items-center justify-center shrink-0">
+          <!-- Mini Brand Emblem -->
+          <svg width="24" height="24" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+            <rect x="19" y="5" width="10" height="16" rx="5" fill="#4d5fab" />
+            <rect x="27" y="19" width="16" height="10" rx="5" fill="#ca5ba2" />
+            <rect x="19" y="27" width="10" height="16" rx="5" fill="#0083bf" />
+            <rect x="5" y="19" width="16" height="10" rx="5" fill="#57c1e9" />
+            <circle cx="24" cy="24" r="4.5" fill="#f48474" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold text-primary leading-tight">
+            IbnSina Pharma — Unified Auth Screen Preview
+          </h1>
+          <p class="text-xs font-semibold text-inkSecondary">
+            Blue Gradient Header + White Rounded Sheet + Segmented Sign In / Sign Up
+          </p>
+        </div>
+      </div>
+
+      <!-- Preview Controls -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- View Toggle -->
+        <div class="inline-flex items-center bg-bgCanvas p-1 rounded-full border border-borderLight" role="group" aria-label="View mode">
+          <button
+            id="btn-view-interactive"
+            type="button"
+            onclick="setViewMode('interactive')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all bg-white text-primary shadow-pill"
+          >
+            Interactive
+          </button>
+          <button
+            id="btn-view-side"
+            type="button"
+            onclick="setViewMode('side')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all text-inkSecondary hover:text-ink"
+          >
+            Side by Side
+          </button>
+        </div>
+
+        <!-- Context Toggle -->
+        <div class="inline-flex items-center bg-bgCanvas p-1 rounded-full border border-borderLight" role="group" aria-label="Launch context">
+          <button
+            id="btn-ctx-tab"
+            type="button"
+            onclick="setContextMode('tab')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all bg-white text-primary shadow-pill"
+          >
+            From Tab (Back button)
+          </button>
+          <button
+            id="btn-ctx-first"
+            type="button"
+            onclick="setContextMode('first')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all text-inkSecondary hover:text-ink"
+          >
+            First Launch (No back button)
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Presentation Canvas -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+    <div id="layout-grid" class="flex flex-col xl:flex-row items-center xl:items-start justify-center gap-8">
+
+      <!-- Phone(s) Container -->
+      <div id="phones-wrapper" class="flex flex-wrap items-start justify-center gap-7">
+        <!-- Phones are rendered here by JS so Interactive & Side-by-Side stay 100% identical -->
+      </div>
+
+      <!-- Compact Design Tokens & Behavior Spec Card -->
+      <aside class="w-full max-w-[380px] xl:w-[340px] bg-white rounded-large shadow-card border border-borderLight p-6 space-y-5 shrink-0">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#e1f3fb] text-[#0b5d86]">
+            <span class="material-symbols-rounded text-[15px]">design_services</span>
+            Flutter Spec Summary
+          </span>
+          <h2 class="text-lg font-extrabold text-ink mt-2.5 leading-snug">
+            Design Tokens &amp; Behavior
+          </h2>
+          <p class="text-xs text-inkSecondary mt-1 leading-relaxed">
+            Matches <code class="font-bold text-primary">AppColors</code>, <code class="font-bold text-primary">AppGradients</code>, and <code class="font-bold text-primary">AppRadius</code> with zero extra packages.
+          </p>
+        </div>
+
+        <!-- Color Swatches -->
+        <div class="space-y-2">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-inkSecondary">Tokens Used</h3>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="flex items-center gap-2 p-2 rounded-[14px] bg-bgCanvas">
+              <span class="w-5 h-5 rounded-full shrink-0" style="background: linear-gradient(135deg, #00518a, #006aa8);"></span>
+              <div class="min-w-0">
+                <div class="font-bold text-ink truncate">primary</div>
+                <div class="text-[11px] text-inkSecondary">#00518a→6aa8</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 p-2 rounded-[14px] bg-bgCanvas">
+              <span class="w-5 h-5 rounded-full shrink-0 bg-white border border-borderLight"></span>
+              <div class="min-w-0">
+                <div class="font-bold text-ink truncate">surface</div>
+                <div class="text-[11px] text-inkSecondary">#ffffff</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 p-2 rounded-[14px] bg-bgCanvas">
+              <span class="w-5 h-5 rounded-full shrink-0 bg-[#f3f3f3] border border-borderLight"></span>
+              <div class="min-w-0">
+                <div class="font-bold text-ink truncate">background</div>
+                <div class="text-[11px] text-inkSecondary">#f3f3f3</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 p-2 rounded-[14px] bg-bgCanvas">
+              <span class="w-5 h-5 rounded-full shrink-0 bg-[#b3261e]"></span>
+              <div class="min-w-0">
+                <div class="font-bold text-ink truncate">danger</div>
+                <div class="text-[11px] text-inkSecondary">#b3261e</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dimensions & Radii -->
+        <div class="space-y-1.5 text-xs">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-inkSecondary">Dimensions &amp; Radii</h3>
+          <div class="flex justify-between py-1 border-b border-borderLight/70">
+            <span class="text-inkSecondary font-semibold">Logo Tile</span>
+            <span class="font-bold text-ink">76 x 76 px (r: 22)</span>
+          </div>
+          <div class="flex justify-between py-1 border-b border-borderLight/70">
+            <span class="text-inkSecondary font-semibold">White Sheet Top</span>
+            <span class="font-bold text-ink">AppRadius.large (28)</span>
+          </div>
+          <div class="flex justify-between py-1 border-b border-borderLight/70">
+            <span class="text-inkSecondary font-semibold">Segmented Tabs</span>
+            <span class="font-bold text-ink">Height 48 px (r: 999)</span>
+          </div>
+          <div class="flex justify-between py-1 border-b border-borderLight/70">
+            <span class="text-inkSecondary font-semibold">Inputs &amp; CTA</span>
+            <span class="font-bold text-ink">AppRadius.medium (20)</span>
+          </div>
+          <div class="flex justify-between py-1">
+            <span class="text-inkSecondary font-semibold">Phone Input Cap</span>
+            <span class="font-bold text-ink">Max 11 digits</span>
+          </div>
+        </div>
+
+        <!-- Hint Texts -->
+        <div class="space-y-1.5 text-xs">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-inkSecondary">Updated Field Hints</h3>
+          <ul class="space-y-1.5 text-inkSecondary font-semibold">
+            <li class="flex items-center gap-2">
+              <span class="material-symbols-rounded text-primary text-[16px]">check_circle</span>
+              <span>Full name: <strong class="text-ink">"Enter your name"</strong></span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="material-symbols-rounded text-primary text-[16px]">check_circle</span>
+              <span>Email (both): <strong class="text-ink">"Enter your email"</strong></span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="material-symbols-rounded text-primary text-[16px]">check_circle</span>
+              <span>Phone: <strong class="text-ink">"Enter your phone number"</strong></span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Navigation Fix -->
+        <div class="p-3.5 rounded-medium bg-[#e1f3fb]/60 border border-[#57c1e9]/30 space-y-1">
+          <div class="flex items-center gap-1.5 text-xs font-extrabold text-primary">
+            <span class="material-symbols-rounded text-[17px]">home</span>
+            Skip Navigation Fix
+          </div>
+          <p class="text-xs text-inkSecondary leading-relaxed font-semibold">
+            Tapping <strong class="text-ink">"Skip and browse products"</strong> from any tab (Cart, Orders, Profile, or First Launch) always pops Auth and switches <code class="text-primary font-bold">CustomerShell</code> to <strong class="text-ink">Home (Tab 0)</strong>.
+          </p>
+        </div>
+      </aside>
+
+    </div>
+  </main>
+
+  <script>
+    // Global preview state
+    const state = {
+      viewMode: 'interactive', // 'interactive' | 'side'
+      contextMode: 'tab',      // 'tab' | 'first'
+      interactiveTab: 'signin', // 'signin' | 'signup'
+    };
+
+    const toastTimers = {};
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      updateToggleButtons();
+      renderPhones();
+    }
+
+    function setContextMode(mode) {
+      state.contextMode = mode;
+      updateToggleButtons();
+      renderPhones();
+    }
+
+    function updateToggleButtons() {
+      const activeCls = 'bg-white text-primary shadow-pill font-extrabold';
+      const inactiveCls = 'bg-transparent text-inkSecondary hover:text-ink font-bold shadow-none';
+
+      const btnInteractive = document.getElementById('btn-view-interactive');
+      const btnSide = document.getElementById('btn-view-side');
+      btnInteractive.className = `px-3.5 py-1.5 rounded-full text-xs transition-all ${state.viewMode === 'interactive' ? activeCls : inactiveCls}`;
+      btnSide.className = `px-3.5 py-1.5 rounded-full text-xs transition-all ${state.viewMode === 'side' ? activeCls : inactiveCls}`;
+
+      const btnTab = document.getElementById('btn-ctx-tab');
+      const btnFirst = document.getElementById('btn-ctx-first');
+      btnTab.className = `px-3.5 py-1.5 rounded-full text-xs transition-all ${state.contextMode === 'tab' ? activeCls : inactiveCls}`;
+      btnFirst.className = `px-3.5 py-1.5 rounded-full text-xs transition-all ${state.contextMode === 'first' ? activeCls : inactiveCls}`;
+    }
+
+    // Builds one complete Android phone mockup HTML
+    function buildPhoneMarkup(phoneId, initialTab, lockedLabel) {
+      const showBack = state.contextMode === 'tab';
+      const isSignIn = initialTab === 'signin';
+      const subtitle = isSignIn
+        ? 'Sign in to manage your cart and orders'
+        : 'Create an account to shop and track orders';
+
+      return `
+        <div class="flex flex-col items-center gap-2.5">
+          ${lockedLabel ? `<span class="text-xs font-extrabold uppercase tracking-wider text-inkSecondary">${lockedLabel}</span>` : ''}
+          <div
+            id="phone-${phoneId}"
+            data-tab="${initialTab}"
+            class="relative w-[370px] sm:w-[380px] h-[770px] rounded-[42px] bg-[#1b2733] p-[10px] shadow-phone select-none"
+          >
+            <!-- Inner Screen -->
+            <div class="relative w-full h-full rounded-[33px] overflow-hidden bg-white flex flex-col">
+
+              <!-- Blue Gradient Header -->
+              <div class="auth-gradient-header relative pt-3 pb-7 px-6 text-white shrink-0">
+                <!-- Android Status Bar -->
+                <div class="flex items-center justify-between text-[12px] font-bold tracking-tight mb-4 px-1 opacity-95">
+                  <span>9:41</span>
+                  <!-- Camera Punch Hole -->
+                  <div class="w-3.5 h-3.5 rounded-full bg-[#0b1622]/75"></div>
+                  <!-- Signal, Wi-Fi, Battery SVG Icons -->
+                  <div class="flex items-center gap-1.5">
+                    <svg width="14" height="12" viewBox="0 0 16 12" fill="currentColor" aria-hidden="true">
+                      <rect x="0" y="8" width="2.6" height="4" rx="1"/>
+                      <rect x="4.2" y="5.5" width="2.6" height="6.5" rx="1"/>
+                      <rect x="8.4" y="3" width="2.6" height="9" rx="1"/>
+                      <rect x="12.6" y="0.5" width="2.6" height="11.5" rx="1"/>
+                    </svg>
+                    <svg width="14" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                      <path d="M1.5 4.2C5.2 1 10.8 1 14.5 4.2"/>
+                      <path d="M4.2 7C6.4 5.1 9.6 5.1 11.8 7"/>
+                      <circle cx="8" cy="10.2" r="1.1" fill="currentColor" stroke="none"/>
+                    </svg>
+                    <svg width="20" height="11" viewBox="0 0 22 12" fill="none" aria-hidden="true">
+                      <rect x="0.8" y="1" width="17.5" height="10" rx="2.5" stroke="currentColor" stroke-width="1.4"/>
+                      <rect x="2.6" y="2.8" width="13.5" height="6.4" rx="1.2" fill="currentColor"/>
+                      <path d="M20.2 4.2V7.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                  </div>
+                </div>
+
+                <!-- Optional Top-Left White Circular Back Button -->
+                <div class="h-11 flex items-center">
+                  ${showBack ? `
+                    <button
+                      type="button"
+                      onclick="showPhoneToast('${phoneId}', 'Popped Auth screen cleanly')"
+                      aria-label="Go back"
+                      class="w-11 h-11 rounded-full bg-white text-primary shadow-card flex items-center justify-center active:scale-95 transition-transform"
+                    >
+                      <span class="material-symbols-rounded text-[22px]">arrow_back_rounded</span>
+                    </button>
+                  ` : ''}
+                </div>
+
+                <!-- Centered Bigger Rounded White Logo Tile + Stacked Brand Title -->
+                <div class="flex flex-col items-center text-center -mt-3">
+                  <div class="w-[76px] h-[76px] rounded-[22px] bg-white shadow-logo flex items-center justify-center">
+                    <svg width="46" height="46" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                      <rect x="19" y="4" width="10" height="16.5" rx="5" fill="#4d5fab" />
+                      <rect x="27.5" y="19" width="16.5" height="10" rx="5" fill="#ca5ba2" />
+                      <rect x="19" y="27.5" width="10" height="16.5" rx="5" fill="#0083bf" />
+                      <rect x="4" y="19" width="16.5" height="10" rx="5" fill="#57c1e9" />
+                      <circle cx="24" cy="24" r="5" fill="#f48474" />
+                    </svg>
+                  </div>
+                  <h2 class="mt-3.5 text-[24px] font-extrabold tracking-tight leading-tight text-white">
+                    IbnSina Pharma
+                  </h2>
+                  <p id="subtitle-${phoneId}" class="mt-1 text-[14px] font-semibold text-white/90 leading-snug">
+                    ${subtitle}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Bottom White Rounded Sheet -->
+              <div class="relative -mt-4 flex-1 bg-white rounded-t-[28px] px-5 pt-5 pb-6 overflow-y-auto phone-scroll flex flex-col">
+
+                <!-- Pill-Shaped 2-Tab Segmented Control -->
+                <div class="relative bg-bgCanvas rounded-full h-[48px] p-1 grid grid-cols-2 items-center shrink-0">
+                  <div
+                    id="indicator-${phoneId}"
+                    class="seg-indicator absolute top-1 left-1 w-[calc(50%-4px)] h-[40px] bg-white rounded-full shadow-pill"
+                    style="transform: translateX(${isSignIn ? '0%' : '100%'});"
+                  ></div>
+                  <button
+                    type="button"
+                    id="tab-signin-${phoneId}"
+                    onclick="switchPhoneTab('${phoneId}', 'signin')"
+                    class="relative z-10 h-full rounded-full text-[14px] transition-colors ${isSignIn ? 'text-primary font-extrabold' : 'text-inkSecondary font-bold'}"
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    id="tab-signup-${phoneId}"
+                    onclick="switchPhoneTab('${phoneId}', 'signup')"
+                    class="relative z-10 h-full rounded-full text-[14px] transition-colors ${!isSignIn ? 'text-primary font-extrabold' : 'text-inkSecondary font-bold'}"
+                  >
+                    Sign Up
+                  </button>
+                </div>
+
+                <!-- SIGN IN FORM -->
+                <form
+                  id="form-signin-${phoneId}"
+                  onsubmit="handleFormSubmit(event, '${phoneId}', 'signin')"
+                  class="mt-5 space-y-4 ${isSignIn ? 'block' : 'hidden'}"
+                  novalidate
+                >
+                  <div>
+                    <label class="block text-[13px] font-bold text-ink mb-1.5 ml-1">Email</label>
+                    <div class="auth-input flex items-center bg-white px-3.5 h-[52px]">
+                      <span class="material-symbols-rounded text-inkSecondary text-[20px] mr-2.5">mail</span>
+                      <input
+                        id="signin-email-${phoneId}"
+                        type="email"
+                        placeholder="Enter your email"
+                        class="w-full bg-transparent text-[15px] font-semibold text-ink placeholder:text-inkSecondary/70 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="block text-[13px] font-bold text-ink mb-1.5 ml-1">Password</label>
+                    <div class="auth-input flex items-center bg-white px-3.5 h-[52px]">
+                      <span class="material-symbols-rounded text-inkSecondary text-[20px] mr-2.5">lock</span>
+                      <input
+                        id="signin-pass-${phoneId}"
+                        type="password"
+                        placeholder="Enter your password"
+                        class="w-full bg-transparent text-[15px] font-semibold text-ink placeholder:text-inkSecondary/70 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onclick="togglePassword('signin-pass-${phoneId}', this)"
+                        aria-label="Toggle password visibility"
+                        class="w-10 h-10 -mr-1.5 rounded-full flex items-center justify-center text-inkSecondary hover:text-primary"
+                      >
+                        <span class="material-symbols-rounded text-[20px]">visibility</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="pt-2">
+                    <button
+                      type="submit"
+                      class="btn-primary-gradient w-full h-[54px] rounded-medium text-white text-[16px] font-bold flex items-center justify-center"
+                    >
+                      Sign In
+                    </button>
+                  </div>
+
+                  <div class="pt-1 flex justify-center">
+                    <button
+                      type="button"
+                      onclick="showPhoneToast('${phoneId}', 'Returns to Home tab (Tab 0)')"
+                      class="h-[48px] px-4 rounded-full text-[14px] font-bold text-primary hover:bg-primary/5 inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <span>Skip and browse products</span>
+                      <span class="material-symbols-rounded text-[18px]">arrow_forward</span>
+                    </button>
+                  </div>
+                </form>
+
+                <!-- SIGN UP FORM -->
+                <form
+                  id="form-signup-${phoneId}"
+                  onsubmit="handleFormSubmit(event, '${phoneId}', 'signup')"
+                  class="mt-4 space-y-3 ${!isSignIn ? 'block' : 'hidden'}"
+                  novalidate
+                >
+                  <div>
+                    <label class="block text-[13px] font-bold text-ink mb-1 ml-1">Full name</label>
+                    <div class="auth-input flex items-center bg-white px-3.5 h-[48px]">
+                      <span class="material-symbols-rounded text-inkSecondary text-[20px] mr-2.5">person</span>
+                      <input
+                        id="signup-name-${phoneId}"
+                        type="text"
+                        placeholder="Enter your name"
+                        class="w-full bg-transparent text-[15px] font-semibold text-ink placeholder:text-inkSecondary/70 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="block text-[13px] font-bold text-ink mb-1 ml-1">Email</label>
+                    <div class="auth-input flex items-center bg-white px-3.5 h-[48px]">
+                      <span class="material-symbols-rounded text-inkSecondary text-[20px] mr-2.5">mail</span>
+                      <input
+                        id="signup-email-${phoneId}"
+                        type="email"
+                        placeholder="Enter your email"
+                        class="w-full bg-transparent text-[15px] font-semibold text-ink placeholder:text-inkSecondary/70 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="block text-[13px] font-bold text-ink mb-1 ml-1">Phone (optional)</label>
+                    <div class="auth-input flex items-center bg-white px-3.5 h-[48px]">
+                      <span class="material-symbols-rounded text-inkSecondary text-[20px] mr-2.5">phone</span>
+                      <input
+                        id="signup-phone-${phoneId}"
+                        type="tel"
+                        inputmode="numeric"
+                        placeholder="Enter your phone number"
+                        oninput="enforceElevenDigits(this)"
+                        class="w-full bg-transparent text-[15px] font-semibold text-ink placeholder:text-inkSecondary/70 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="block text-[13px] font-bold text-ink mb-1 ml-1">Password</label>
+                    <div class="auth-input flex items-center bg-white px-3.5 h-[48px]">
+                      <span class="material-symbols-rounded text-inkSecondary text-[20px] mr-2.5">lock</span>
+                      <input
+                        id="signup-pass-${phoneId}"
+                        type="password"
+                        placeholder="Create a strong password"
+                        class="w-full bg-transparent text-[15px] font-semibold text-ink placeholder:text-inkSecondary/70 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onclick="togglePassword('signup-pass-${phoneId}', this)"
+                        aria-label="Toggle password visibility"
+                        class="w-10 h-10 -mr-1.5 rounded-full flex items-center justify-center text-inkSecondary hover:text-primary"
+                      >
+                        <span class="material-symbols-rounded text-[20px]">visibility</span>
+                      </button>
+                    </div>
+                    <p class="mt-1 ml-1 text-[12px] font-semibold text-inkSecondary leading-snug">
+                      8+ chars with uppercase, lowercase, number, and symbol.
+                    </p>
+                  </div>
+
+                  <div class="pt-1.5">
+                    <button
+                      type="submit"
+                      class="btn-primary-gradient w-full h-[54px] rounded-medium text-white text-[16px] font-bold flex items-center justify-center"
+                    >
+                      Create Account
+                    </button>
+                  </div>
+
+                  <div class="flex justify-center">
+                    <button
+                      type="button"
+                      onclick="showPhoneToast('${phoneId}', 'Returns to Home tab (Tab 0)')"
+                      class="h-[48px] px-4 rounded-full text-[14px] font-bold text-primary hover:bg-primary/5 inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <span>Skip and browse products</span>
+                      <span class="material-symbols-rounded text-[18px]">arrow_forward</span>
+                    </button>
+                  </div>
+                </form>
+
+              </div>
+
+              <!-- Floating In-Phone Toast -->
+              <div
+                id="toast-${phoneId}"
+                class="toast-anim pointer-events-none opacity-0 translate-y-2 absolute bottom-5 left-4 right-4 z-20 rounded-medium bg-ink text-white px-4 py-3 text-xs font-bold shadow-card flex items-center gap-2"
+              >
+                <span id="toast-icon-${phoneId}" class="material-symbols-rounded text-[18px] text-skyBrand">info</span>
+                <span id="toast-text-${phoneId}" class="leading-snug"></span>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPhones() {
+      const wrapper = document.getElementById('phones-wrapper');
+      if (state.viewMode === 'interactive') {
+        wrapper.innerHTML = buildPhoneMarkup('main', state.interactiveTab, '');
+      } else {
+        wrapper.innerHTML =
+          buildPhoneMarkup('left', 'signin', 'Sign In View (Default)') +
+          buildPhoneMarkup('right', 'signup', 'Sign Up View');
+      }
+    }
+
+    function switchPhoneTab(phoneId, tab) {
+      if (phoneId === 'main') {
+        state.interactiveTab = tab;
+      }
+
+      const isSignIn = tab === 'signin';
+      const indicator = document.getElementById(`indicator-${phoneId}`);
+      const btnIn = document.getElementById(`tab-signin-${phoneId}`);
+      const btnUp = document.getElementById(`tab-signup-${phoneId}`);
+      const formIn = document.getElementById(`form-signin-${phoneId}`);
+      const formUp = document.getElementById(`form-signup-${phoneId}`);
+      const subtitle = document.getElementById(`subtitle-${phoneId}`);
+
+      indicator.style.transform = isSignIn ? 'translateX(0%)' : 'translateX(100%)';
+
+      btnIn.className = `relative z-10 h-full rounded-full text-[14px] transition-colors ${isSignIn ? 'text-primary font-extrabold' : 'text-inkSecondary font-bold'}`;
+      btnUp.className = `relative z-10 h-full rounded-full text-[14px] transition-colors ${!isSignIn ? 'text-primary font-extrabold' : 'text-inkSecondary font-bold'}`;
+
+      formIn.classList.toggle('hidden', !isSignIn);
+      formUp.classList.toggle('hidden', isSignIn);
+
+      subtitle.textContent = isSignIn
+        ? 'Sign in to manage your cart and orders'
+        : 'Create an account to shop and track orders';
+    }
+
+    function togglePassword(inputId, btn) {
+      const input = document.getElementById(inputId);
+      const icon = btn.querySelector('.material-symbols-rounded');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.textContent = 'visibility_off';
+      } else {
+        input.type = 'password';
+        icon.textContent = 'visibility';
+      }
+    }
+
+    function enforceElevenDigits(input) {
+      const digits = input.value.replace(/\D/g, '').slice(0, 11);
+      input.value = digits;
+    }
+
+    function handleFormSubmit(event, phoneId, mode) {
+      event.preventDefault();
+      if (mode === 'signin') {
+        const email = document.getElementById(`signin-email-${phoneId}`).value.trim();
+        const pass = document.getElementById(`signin-pass-${phoneId}`).value;
+        if (!email || !email.includes('@')) {
+          showPhoneToast(phoneId, 'Please enter a valid email address.', true);
+          return;
+        }
+        if (!pass) {
+          showPhoneToast(phoneId, 'Please enter your password.', true);
+          return;
+        }
+        showPhoneToast(phoneId, 'Signed in cleanly (POST /api/Auth/login)');
+      } else {
+        const name = document.getElementById(`signup-name-${phoneId}`).value.trim();
+        const email = document.getElementById(`signup-email-${phoneId}`).value.trim();
+        const pass = document.getElementById(`signup-pass-${phoneId}`).value;
+        const strongPass = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,100}$/;
+
+        if (!name) {
+          showPhoneToast(phoneId, 'Please enter your full name.', true);
+          return;
+        }
+        if (!email || !email.includes('@')) {
+          showPhoneToast(phoneId, 'Please enter a valid email address.', true);
+          return;
+        }
+        if (!strongPass.test(pass)) {
+          showPhoneToast(phoneId, 'Password needs 8+ chars, upper, lower, digit & symbol.', true);
+          return;
+        }
+        showPhoneToast(phoneId, 'Account created cleanly (POST /api/Auth/register)');
+      }
+    }
+
+    function showPhoneToast(phoneId, message, isError = false) {
+      const toast = document.getElementById(`toast-${phoneId}`);
+      const icon = document.getElementById(`toast-icon-${phoneId}`);
+      const text = document.getElementById(`toast-text-${phoneId}`);
+      if (!toast) return;
+
+      text.textContent = message;
+      icon.textContent = isError ? 'error' : 'check_circle';
+      toast.classList.toggle('bg-danger', isError);
+      toast.classList.toggle('bg-ink', !isError);
+      icon.classList.toggle('text-white', isError);
+      icon.classList.toggle('text-skyBrand', !isError);
+
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimers[phoneId]);
+      toastTimers[phoneId] = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    // Initial render
+    renderPhones();
+  </script>
+</body>
+</html>

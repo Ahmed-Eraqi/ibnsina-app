@@ -7,7 +7,7 @@ import '../core/theme/app_radius.dart';
 import '../core/theme/app_shadows.dart';
 
 /// Frosted Liquid Glass surface used ONLY on floating chrome:
-/// AppBottomNav capsule, pinned Home search bar, LoginScreen card,
+/// AppBottomNav capsule, pinned Home search bar,
 /// and Product Details floating back button + sticky bottom bar.
 /// Never use on scrolling product cards (those stay solid white).
 class GlassSurface extends StatelessWidget {

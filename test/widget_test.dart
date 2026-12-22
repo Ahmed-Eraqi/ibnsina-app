@@ -8,6 +8,7 @@ import 'package:ibnsina_app/core/utils/input_formatters.dart';
 import 'package:ibnsina_app/core/utils/validators.dart';
 import 'package:ibnsina_app/main.dart';
 import 'package:ibnsina_app/models/admin_models.dart';
+import 'package:ibnsina_app/models/auth_response.dart';
 import 'package:ibnsina_app/models/cart.dart';
 import 'package:ibnsina_app/models/category.dart';
 import 'package:ibnsina_app/models/order.dart';
@@ -21,6 +22,7 @@ import 'package:ibnsina_app/providers/orders_provider.dart';
 import 'package:ibnsina_app/screens/admin/admin_categories_screen.dart';
 import 'package:ibnsina_app/screens/admin/admin_product_form_screen.dart';
 import 'package:ibnsina_app/screens/admin/admin_products_tab.dart';
+import 'package:ibnsina_app/screens/auth/login_screen.dart';
 import 'package:ibnsina_app/screens/checkout/checkout_screen.dart';
 import 'package:ibnsina_app/screens/checkout/fake_card_screen.dart';
 import 'package:ibnsina_app/services/admin_service.dart';
@@ -29,6 +31,7 @@ import 'package:ibnsina_app/services/cart_service.dart';
 import 'package:ibnsina_app/services/category_service.dart';
 import 'package:ibnsina_app/services/order_service.dart';
 import 'package:ibnsina_app/services/product_service.dart';
+import 'package:ibnsina_app/widgets/app_button.dart';
 import 'package:ibnsina_app/widgets/card_brand_badge.dart';
 import 'package:ibnsina_app/widgets/product_card.dart';
 import 'package:ibnsina_app/widgets/quantity_selector.dart';
@@ -123,11 +126,32 @@ class _FakeCartService extends CartService {
 
   final Cart _cart;
   int getCartCalls = 0;
+  int addItemCalls = 0;
+  int? lastAddedProductId;
 
   @override
   Future<Cart> getCart() async {
     getCartCalls++;
     return _cart;
+  }
+
+  @override
+  Future<CartItem> addItem({
+    required int productId,
+    required int quantity,
+  }) async {
+    addItemCalls++;
+    lastAddedProductId = productId;
+    return CartItem(
+      id: addItemCalls,
+      productId: productId,
+      productName: 'Panadol 500mg',
+      unitPrice: 38,
+      quantity: quantity,
+      lineTotal: 38.0 * quantity,
+      stock: 20,
+      isAvailable: true,
+    );
   }
 }
 
@@ -312,16 +336,62 @@ class _FakeAdminService extends AdminService {
 }
 
 class _FakeAuthService extends AuthService {
-  _FakeAuthService({this.meError, this.meUser})
+  _FakeAuthService({this.meError, this.meUser, this.loginError})
       : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
 
   final ApiException? meError;
   final User? meUser;
+  ApiException? loginError;
 
   @override
   Future<User> getMe() async {
     if (meError != null) throw meError!;
     return meUser!;
+  }
+
+  @override
+  Future<AuthResponse> login({
+    required String email,
+    required String password,
+  }) async {
+    if (loginError != null) throw loginError!;
+    final user = meUser ??
+        User(
+          id: 7,
+          fullName: 'Customer Account',
+          email: email.trim(),
+          role: 'User',
+          createdAt: DateTime.utc(2026, 12, 1),
+        );
+    return AuthResponse(
+      token: 'fake-access-token',
+      refreshToken: 'fake-refresh-token',
+      expiresAt: DateTime.utc(2026, 12, 23),
+      user: user,
+    );
+  }
+
+  @override
+  Future<AuthResponse> register({
+    required String fullName,
+    required String email,
+    required String password,
+    String? phone,
+  }) async {
+    final user = User(
+      id: 8,
+      fullName: fullName.trim(),
+      email: email.trim(),
+      role: 'User',
+      createdAt: DateTime.utc(2026, 12, 22),
+      phone: phone?.trim().isEmpty == true ? null : phone?.trim(),
+    );
+    return AuthResponse(
+      token: 'fake-access-token',
+      refreshToken: 'fake-refresh-token',
+      expiresAt: DateTime.utc(2026, 12, 23),
+      user: user,
+    );
   }
 
   @override
@@ -717,10 +787,14 @@ void main() {
       findsOneWidget,
     );
 
-    // Skip onboarding -> lands on Login
+    // Skip onboarding -> lands on unified Auth screen (Sign In tab default)
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(
+      find.text('Sign in to manage your cart and orders'),
+      findsOneWidget,
+    );
+    expect(find.text('Sign Up'), findsOneWidget);
 
     // Skip Login -> lands on Guest CustomerShell with live categories & products
     await tester.tap(find.text('Skip and browse products'));
@@ -1533,5 +1607,211 @@ void main() {
       find.text('This category still has products. Move or remove them first.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets(
+      'Unified Auth screen switches Sign In / Sign Up tabs, shows updated hints, and clears stale errors',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
+    final storage = _InMemoryTokenStorage();
+    final apiClient = ApiClient(tokenStorage: storage);
+    final authService = _FakeAuthService(
+      loginError: const ApiException(
+        statusCode: 401,
+        message: 'Invalid email or password.',
+      ),
+    );
+    final authProvider = AuthProvider(
+      authService: authService,
+      tokenStorage: storage,
+      apiClient: apiClient,
+    );
+    await authProvider.init();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AuthProvider>.value(
+        value: authProvider,
+        child: const MaterialApp(
+          home: LoginScreen(fromOnboarding: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Default Sign In tab shows updated email hint and Sign In CTA
+    expect(find.text('Enter your email'), findsOneWidget);
+    expect(
+      find.text('Sign in to manage your cart and orders'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(AppButton, 'Sign In'), findsOneWidget);
+
+    // Trigger an inline API error on Sign In
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'customer@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'WrongPass1!');
+    await tester.tap(find.widgetWithText(AppButton, 'Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid email or password.'), findsOneWidget);
+
+    // Switching to Sign Up tab clears the stale error and displays updated Sign Up hints
+    await tester.tap(find.text('Sign Up'));
+    await tester.pumpAndSettle();
+    expect(find.text('Invalid email or password.'), findsNothing);
+    expect(
+      find.text('Create an account to shop and track orders'),
+      findsOneWidget,
+    );
+    expect(find.text('Enter your name'), findsOneWidget);
+    expect(find.text('Enter your email'), findsOneWidget);
+    expect(find.text('Enter your phone number'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, 'Create account'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Skip and browse products from Cart or Profile switches CustomerShell to Home while Back stays put',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
+    final storage = _InMemoryTokenStorage();
+    final apiClient = ApiClient(tokenStorage: storage);
+    final cartService = _FakeCartService();
+    final orderService = _FakeOrderService();
+    final authProvider = AuthProvider(
+      authService: _FakeAuthService(),
+      tokenStorage: storage,
+      apiClient: apiClient,
+    );
+    final cartProvider = CartProvider(cartService: cartService);
+    final ordersProvider = OrdersProvider(orderService: orderService);
+    final adminService = _FakeAdminService();
+    final adminProvider = AdminProvider(adminService: adminService);
+    await authProvider.init();
+
+    await tester.pumpWidget(
+      IbnSinaApp(
+        authProvider: authProvider,
+        cartProvider: cartProvider,
+        ordersProvider: ordersProvider,
+        adminProvider: adminProvider,
+        categoryService: _FakeCategoryService(const []),
+        productService: _FakeProductService(const []),
+        cartService: cartService,
+        orderService: orderService,
+        adminService: adminService,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Go to Profile tab -> open Auth -> tap Back -> stays on Profile tab
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to your account'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(AppButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Skip and browse products'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to your account'), findsOneWidget);
+
+    // 2. Go to Cart tab -> open Auth -> tap Skip and browse products -> switches to Home (tab 0)
+    await tester.tap(find.text('Cart'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to view your cart'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(AppButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Skip and browse products'));
+    await tester.tap(find.text('Skip and browse products'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Search products'), findsOneWidget);
+  });
+
+  testWidgets('Guest quick-add auto-adds item after both Sign In and Sign Up',
+      (tester) async {
+    Future<void> verifyQuickAdd({required bool useSignUp}) async {
+      SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
+      final storage = _InMemoryTokenStorage();
+      final apiClient = ApiClient(tokenStorage: storage);
+      final cartService = _FakeCartService();
+      final orderService = _FakeOrderService();
+      final authProvider = AuthProvider(
+        authService: _FakeAuthService(),
+        tokenStorage: storage,
+        apiClient: apiClient,
+      );
+      final cartProvider = CartProvider(cartService: cartService);
+      final ordersProvider = OrdersProvider(orderService: orderService);
+      final adminService = _FakeAdminService();
+      final adminProvider = AdminProvider(adminService: adminService);
+      await authProvider.init();
+
+      await tester.pumpWidget(
+        IbnSinaApp(
+          authProvider: authProvider,
+          cartProvider: cartProvider,
+          ordersProvider: ordersProvider,
+          adminProvider: adminProvider,
+          categoryService: _FakeCategoryService(const []),
+          productService: _FakeProductService(const [
+            Product(
+              id: 42,
+              name: 'Panadol 500mg',
+              price: 38,
+              stock: 20,
+              category: 'Pain Relief',
+              categoryId: 1,
+              stockStatus: 'InStock',
+            ),
+          ]),
+          cartService: cartService,
+          orderService: orderService,
+          adminService: adminService,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Scroll product card into view on the 800x600 test viewport, then tap '+'
+      final addButton = find.byIcon(Icons.add_rounded);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
+      await tester.pumpAndSettle();
+      await tester.tap(addButton);
+      await tester.pumpAndSettle();
+
+      if (useSignUp) {
+        await tester.tap(find.text('Sign Up'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextFormField).at(0), 'Ahmed Ali');
+        await tester.enterText(
+          find.byType(TextFormField).at(1),
+          'ahmed@example.com',
+        );
+        await tester.enterText(find.byType(TextFormField).at(2), '01012345678');
+        await tester.enterText(find.byType(TextFormField).at(3), 'Passw0rd!');
+        final submit = find.widgetWithText(AppButton, 'Create account');
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+      } else {
+        await tester.enterText(
+          find.byType(TextFormField).at(0),
+          'customer@example.com',
+        );
+        await tester.enterText(find.byType(TextFormField).at(1), 'Passw0rd!');
+        final submit = find.widgetWithText(AppButton, 'Sign In');
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+      }
+
+      await tester.pumpAndSettle();
+      expect(cartService.addItemCalls, 1);
+      expect(cartService.lastAddedProductId, 42);
+    }
+
+    await verifyQuickAdd(useSignUp: false);
+    await verifyQuickAdd(useSignUp: true);
   });
 }

@@ -27,6 +27,7 @@ class AppTextField extends StatefulWidget {
     this.autocorrect = true,
     this.enableSuggestions = true,
     this.textCapitalization = TextCapitalization.none,
+    this.prefixIcon,
     this.suffixIcon,
     this.onChanged,
     this.focusNode,
@@ -49,6 +50,7 @@ class AppTextField extends StatefulWidget {
   final bool autocorrect;
   final bool enableSuggestions;
   final TextCapitalization textCapitalization;
+  final Widget? prefixIcon;
   final Widget? suffixIcon;
   final ValueChanged<String>? onChanged;
   final FocusNode? focusNode;
@@ -103,6 +105,7 @@ class _AppTextFieldState extends State<AppTextField> {
             fillColor:
                 widget.enabled ? AppColors.surface : AppColors.inputDisabledBg,
             constraints: const BoxConstraints(minHeight: AppSpace.inputHeight),
+            prefixIcon: widget.prefixIcon,
             suffixIcon: widget.obscureText
                 ? IconButton(
                     onPressed: () => setState(() => _obscured = !_obscured),

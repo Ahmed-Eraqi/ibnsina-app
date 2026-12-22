@@ -92,14 +92,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final auth = context.read<AuthProvider>();
 
     if (!auth.isLoggedIn) {
-      final loggedIn = await Navigator.of(context).push<bool>(
+      final result = await Navigator.of(context).push<AuthResult>(
         MaterialPageRoute(
           builder: (_) => const LoginScreen(fromOnboarding: false),
         ),
       );
 
-      // Only auto-add if customer login succeeded (not Admin).
-      if (!mounted || loggedIn != true || auth.isAdmin) return;
+      if (!mounted) return;
+      if (result == AuthResult.browseHome) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        return;
+      }
+
+      // Only auto-add if Sign In or Sign Up succeeded AND the account is a customer.
+      if (result != AuthResult.authenticated || auth.isAdmin) return;
     }
 
     HapticFeedback.lightImpact();

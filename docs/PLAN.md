@@ -26,7 +26,7 @@ Online design reference: https://claude.ai/artifact/PoP7i8gttqKyF1znkKj64S
 ## 2. Decisions log
 
 ### Flow
-- First launch: 2 onboarding screens (using clean placeholder graphics for now), then Login with a **Skip** button that goes to Home as a guest. A "Create account" link is on Login.
+- First launch: 2 onboarding screens (using clean placeholder graphics for now), then a **unified 2-tab Auth screen** (`Sign In` / `Sign Up`) with a **Skip and browse products** button that always lands on Home (tab 0) as a guest (both on first launch and when opened from Cart, Orders, Profile, or Product Details).
 - Later launches, logged out: open Home as a guest. A returning logged-in user restores the session.
 - **Native launch & icon (done in Part A):** Custom adaptive app icon (`assets/images/logo.png` padded inside safe zone) and Android 12+ native splash (`#F3F3F3` background in both light and dark mode, centered rounded logo tile) fading smoothly into Flutter's `SplashScreen`.
 - **Catalog visibility (confirmed):** Guests browse freely and see prices. Tapping **+ / Add to cart** sends them to Login, then the item is added automatically after they return.
@@ -92,13 +92,13 @@ First version includes:
 - Blue and white, rounded, modern, not AI-looking. No emojis anywhere. Real Material icons only.
 - Primary blue **#00518a**, background **#f3f3f3**, fields and cards **#ffffff**. Font **Nunito** (friendly and rounded).
 - **Gradients, and only here:**
-  - Primary gradient on main buttons, round add buttons and the admin dashboard header: 135 degrees, `#00518a` to `#006aa8`.
-  - **Ambient strong** (logo colors) on onboarding, login and splash.
+  - Primary gradient on main buttons, round add buttons, the unified Auth screen header, and the admin dashboard header: 135 degrees, `#00518a` to `#006aa8`.
+  - **Ambient strong** (logo colors) on onboarding and splash.
   - **Ambient soft** (blues only) behind every other screen, admin included.
   - Product cards stay plain white `#FFFFFF`.
 - Radii: 28 large surfaces, 20 buttons, fields and rows, fully round for chips and circles. Inner shapes use outer radius minus padding.
 - Soft raised (neumorphic) style only on small round or square elements: back button, icon containers, stepper buttons, category buttons.
-- Frosted Liquid Glass (`ClipRRect` + `BackdropFilter` blur + ~75–78% translucent white + 1.5px white rim + `AppShadows.card`) only on floating chrome: floating bottom nav capsule, pinned Home search bar, login card, and Product Details floating back button + sticky bottom bar. Never on scrolling product cards (which stay solid white `#FFFFFF`).
+- Frosted Liquid Glass (`ClipRRect` + `BackdropFilter` blur + ~75–78% translucent white + 1.5px white rim + `AppShadows.card`) only on floating chrome: floating bottom nav capsule, pinned Home search bar, and Product Details floating back button + sticky bottom bar. Never on scrolling product cards (which stay solid white `#FFFFFF`).
 - Every scrollable screen has the **bounce** effect at the end. Pull to refresh on products and orders.
 - Loading: centered spinner, button spinner, and **grey skeleton cards** on the product grid.
 - Touches included: pull to refresh, cart count badge, micro-haptics, subtle press bounce, Order again.

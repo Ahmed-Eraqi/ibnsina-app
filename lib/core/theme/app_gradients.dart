@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 
 /// Approved gradients from docs/PLAN.md and docs/design_system.html.
-/// Gradients are used only on main buttons, round add buttons, admin header,
-/// image placeholders, and the shared ambient background — never on product cards.
+/// Gradients are used only on main buttons, round add buttons, the unified Auth
+/// header, the admin dashboard header, image placeholders, and the shared ambient
+/// background — never on product cards.
 class AppGradients {
   AppGradients._();
 

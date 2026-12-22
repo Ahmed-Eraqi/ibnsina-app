@@ -240,14 +240,16 @@ class _HomeTabState extends State<HomeTab> {
     final auth = context.read<AuthProvider>();
 
     if (!auth.isLoggedIn) {
-      final loggedIn = await Navigator.of(context).push<bool>(
+      final result = await Navigator.of(context).push<AuthResult>(
         MaterialPageRoute(
           builder: (_) => const LoginScreen(fromOnboarding: false),
         ),
       );
 
-      // Only auto-add if login succeeded AND the signed-in account is a customer.
-      if (!mounted || loggedIn != true || auth.isAdmin) return;
+      // Only auto-add if Sign In or Sign Up succeeded AND the account is a customer.
+      if (!mounted || result != AuthResult.authenticated || auth.isAdmin) {
+        return;
+      }
     }
 
     setState(() => _addingProductIds.add(product.id));
