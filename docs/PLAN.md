@@ -1,7 +1,7 @@
 # IbnSina Pharma: Flutter App Plan
 
-Last updated: 20 December 2026  
-Status: Backend Batch 1 + Flutter F1 & F2 complete; ready to begin Flutter F3a
+Last updated: 21 December 2026  
+Status: Backend Batch 1 & Batch 2 + Flutter F1, F2, F3a & F3b complete; ready for Backend B3 / Flutter F4
 
 This file is the single source of truth for the Android app and for the remaining backend changes it needs. Anything marked **(proposed)** is a suggestion that has not been confirmed. Everything else is decided.
 
@@ -18,7 +18,7 @@ Online design reference: https://claude.ai/artifact/PoP7i8gttqKyF1znkKj64S
 - **Backend:** the existing ASP.NET Core Web API (clean architecture, EF Core, SQL Server, JWT with rotating refresh tokens). The app never touches the database.
 - **Demo catalog:** non-prescription items only. There is no Antibiotics category in the demo. A prescription flow is future work.
 - **Data can be Arabic** (names, addresses are NVARCHAR). The app screens stay English.
-- **Build style:** a mix of hand-typing and Antigravity's agent, with small steps the learner can run and understand.
+- **Build style:** a mix of hand-typing (backend) and Antigravity's agent (Flutter), with small steps the learner can run and understand.
 - **Deadline:** none fixed. Quality over speed.
 
 ---
@@ -28,14 +28,16 @@ Online design reference: https://claude.ai/artifact/PoP7i8gttqKyF1znkKj64S
 ### Flow
 - First launch: 2 onboarding screens (using clean placeholder graphics for now), then Login with a **Skip** button that goes to Home as a guest. A "Create account" link is on Login.
 - Later launches, logged out: open Home as a guest. A returning logged-in user restores the session.
+- **Native launch & icon (done in Part A):** Custom adaptive app icon (`assets/images/logo.png` padded inside safe zone) and Android 12+ native splash (`#F3F3F3` background in both light and dark mode, centered rounded logo tile) fading smoothly into Flutter's `SplashScreen`.
 - **Catalog visibility (confirmed):** Guests browse freely and see prices. Tapping **+ / Add to cart** sends them to Login, then the item is added automatically after they return.
-- Cart, Orders and Profile tabs show a "Sign in" prompt for guests.
-- Customer bottom bar: **Home, Cart (count badge), Orders, Profile.** Styled as a **floating white capsule/pill** (`AppRadius.full` on all 4 corners, `AppSpace.l` horizontal margin, `AppSpace.m` above bottom safe area, `AppShadows.card`, `extendBody: true` with bottom list clearance) using the design system's light surface, `56x32` 10% primary active pill, and magenta cart badge—same floating capsule style for Admin bottom bar in F4.
+- Cart, Orders and Profile tabs show a "Sign in" prompt for guests using the upgraded `AppEmptyState`.
+- Customer bottom bar: **Home, Cart (count badge), Orders, Profile.** Styled as a **floating Frosted Liquid Glass capsule/pill** (`AppRadius.full` on all 4 corners, `AppSpace.l` horizontal margin, `AppSpace.m` above bottom safe area, `AppShadows.card`, `extendBody: true` with bottom list clearance, sliding active indicator pill, `HapticFeedback.selectionClick()`)—same floating capsule style for Admin bottom bar in F4.
+- **Swipe-back navigation (done in Part A):** `CustomerShell` uses `PopScope` so swiping back on Cart, Orders, or Profile returns to the Home tab (exiting only when already on Home). Pushed detail screens pop back normally.
 - Admins land on a **separate admin home** after login, with a "Switch to shopping" button. The shopping side shows "Back to admin" for admins.
 
 ### Home screen (top to bottom)
 1. Logo row on the ambient background (scrolls away). Uses the refreshed gradient logo (`assets/images/logo.png`, white background—framed cleanly inside a soft white rounded tile on gradient headers). Right side: **Sign in** button for guests, avatar for logged-in users.
-2. **Search bar** "Search products", **pinned** at the top while scrolling.
+2. **Search bar** "Search products", **pinned** at the top while scrolling with Frosted Liquid Glass styling over a transparent sliver header.
 3. **Slider:** 3 to 4 slides, auto-advance, dots, rounded 28, **not tappable**. Use clean placeholder graphics for now until real banner images are added.
 4. **Category buttons:** horizontally scrolling row, soft raised icon + label, with an "All" option.
 5. **Product grid, 2 columns.**
@@ -43,30 +45,33 @@ Online design reference: https://claude.ai/artifact/PoP7i8gttqKyF1znkKj64S
 - Search waits about 450 ms after typing stops before calling the API.
 - Infinite scroll with 20 items per page.
 
-### Product cards and page
-- Card: image tile (gradient placeholder when no image), stock badge, name (2 lines max), price, round gradient **+** button (40px visual circle inside a 48x48 tap area).
+### Product cards, discounts and product page
+- Card: image tile (gradient placeholder when no image), stock badge, optional red discount badge (`-XX%`), name (2 lines max), price (or crossed-out `originalPrice` + red sale `price`), round gradient **+** button (40px visual circle inside a 48x48 tap area).
+- **Discounts (Batch 2):** Server-driven via `Product.DiscountPrice`. API returns `price` (effective sale price), `originalPrice` (nullable), and `discountPercent` (nullable). When discounted, show a compact red `-XX%` badge (`AppColors.danger`), crossed-out `originalPrice` (`AppColors.textSecondary`), and sale `price` in `AppColors.danger`.
 - **+ adds 1 to the cart immediately**, shows a short "Added to cart" toast and updates the badge. Tapping the rest of the card opens the product page.
 - **Out of stock / unavailable:** fade only the image tile and disable/fade the **+** button—keep text, price, and badges at full opacity for readability. **Hidden (inactive) products never appear.**
 - Stock labels shown to customers: **In stock / Low / Out of stock.** Low = 1 to 20 units, Out = 0. The server decides the label.
-- Product page: **full screen.** Big image, soft round back button, stock badge, category, name, price, description, quantity stepper (max = stock). Total and "Add to cart" fixed at the bottom.
+- Product page: **full screen.** Big image (`Hero` transition from Home), floating frosted round back button, stock badge, optional discount badge, category, name, price (with crossed-out original price if discounted), description, quantity stepper (max = stock). Total and "Add to cart" fixed in a frosted bottom bar.
 
 ### Cart
-- Rows with image tile, name, price, quantity stepper, remove. "Clear cart" link. Total card.
+- Rows with image tile, name, price (with crossed-out `originalUnitPrice` + red `unitPrice` when discounted), quantity stepper, remove. "Clear cart" link. Total card with optional **"You save EGP XX.XX"** line when `totalSavings > 0`.
+- Empty cart uses `AppEmptyState` with quick-jump live category chips that switch to Home pre-filtered to that category.
 - A product hidden after being added shows with a faded image tile, "No longer available" label, and a Remove link. **Checkout stays disabled (`canCheckout == false`) until it is removed.**
 
 ### Checkout and orders
-- Checkout asks for: delivery address, phone number, payment method.
-- Address and phone are **prefilled from the account** and editable. `POST /api/Orders` supports optional `shippingAddress` (falls back to saved profile address) and a `saveAddress` checkbox ("Save as my delivery address") that updates the account.
-- Payment (Batch 2): **Cash on delivery** or **Card** (radio). Card shows a **fake card screen** (number, expiry, CVV) with local format checks. Card data is never stored or logged.
-- Order total = sum of items. No delivery fee or tax for now. Keep the total calculation in one place so a fee can be added later.
-- Order is created first, then paid (card). If payment fails the order stays Pending and Unpaid, and the user can retry or cancel.
+- Checkout asks for: delivery address, contact phone number, payment method.
+- Address and phone are **prefilled from the account** and editable. `POST /api/Orders` supports optional `shippingAddress` (falls back to saved profile address), optional `contactPhone` (falls back to saved profile phone), `paymentMethod` (`CashOnDelivery` or `Card`), and `saveAddress` checkbox ("Save as my delivery address") that updates the account.
+- Payment (Batch 2): **Cash on delivery** or **Card** (radio). Card shows a **fake card screen** (cardholder name, card number, expiry `MM/YY`, CVV) with local format checks. Card data is never stored or logged. Test cards: any valid 13–19 digit number (e.g. `4242 4242 4242 4242`) approves with a `FAKE-...` reference; any number ending in `0000` (e.g. `4242 4242 4242 0000`) declines.
+- Order total = sum of discounted item subtotals. No delivery fee or tax for now. Keep the total calculation in one place so a fee can be added later.
+- Order is created first, then paid (card). If payment fails the order stays `Pending` and `Unpaid`, and the user can retry or cancel.
 - **Order status** (separate from payment): `Pending`, `Shipped`, `Delivered`, `Cancelled`. (`Paid` has been removed from `OrderStatus`.)
 - **Payment status (Batch 2):** `Unpaid`, `Paid`, `Refunded`.
-  - Card payment success: `Paid` immediately.
+  - Card payment success: `Paid` immediately (with `paymentReference`).
   - Cash order: becomes `Paid` automatically when an admin marks it `Delivered`.
-  - Cancelled card order that was `Paid`: `Refunded`.
-- **Customers can cancel while the order is `Pending`** (until it ships). Cancel restores stock in one transaction and requires a confirmation dialog. A second cancel fails with `409 Conflict`.
-- Orders list: newest first, status chip + payment chip (once Batch 2 is live), pull to refresh. Order details: items (price snapshot), total, address, phone, payment, status.
+  - Unpaid card orders cannot be marked `Shipped` by an admin (`409 Conflict`).
+  - Cancelled card order that was `Paid`: automatically refunded (`PaymentStatus = Refunded`).
+- **Customers can cancel while the order is `Pending`** (until it ships). Cancel restores stock in one transaction and requires a confirmation dialog. Concurrency conflicts and repeat cancels return `409 Conflict`.
+- Orders list: newest first, status chip + payment chip, pull to refresh. Order details: items (price snapshot), total, address, contact phone, payment method/status/reference, status.
 - **Order again:** adds all still-available items to the cart and tells the user which were skipped.
 
 ### Profile & Register
@@ -76,8 +81,8 @@ Online design reference: https://claude.ai/artifact/PoP7i8gttqKyF1znkKj64S
 ### Admin
 First version includes:
 - **Dashboard:** pending orders, low-stock and out-of-stock counts, **total sales (EGP, `Delivered` orders only)**, number of customers, last 5 orders, order counts by status.
-- **Orders:** list with status filter, details (buyer name, email, phone), change status forward only (`Pending -> Shipped -> Delivered`), and **cancel while `Pending`** (restoring stock in one transaction).
-- **Products:** list including hidden ones, search, add and edit (name, description, price, category dropdown, image URL, visible switch), show or hide, stock adjust (`PUT /api/admin/products/{id}/stock`).
+- **Orders:** list with status filter, details (buyer name, email, phone, contact phone, payment method/status/reference), change status forward only (`Pending -> Shipped -> Delivered`), and **cancel while `Pending`** (restoring stock in one transaction).
+- **Products:** list including hidden ones, search, add and edit (name, description, price, **optional discount price** validated `> 0` and `< price`, category dropdown, image URL, visible switch), show or hide, stock adjust (`PUT /api/admin/products/{id}/stock`).
 - **Low stock** list (Low and Out).
 - **Users:** list, change role (cannot change own role).
 - Admin bottom bar **(proposed):** Dashboard, Orders, Products, Users. Low stock reachable from the dashboard.
@@ -95,7 +100,7 @@ First version includes:
 - Frosted Liquid Glass (`ClipRRect` + `BackdropFilter` blur + ~75–78% translucent white + 1.5px white rim + `AppShadows.card`) only on floating chrome: floating bottom nav capsule, pinned Home search bar, login card, and Product Details floating back button + sticky bottom bar. Never on scrolling product cards (which stay solid white `#FFFFFF`).
 - Every scrollable screen has the **bounce** effect at the end. Pull to refresh on products and orders.
 - Loading: centered spinner, button spinner, and **grey skeleton cards** on the product grid.
-- Touches included: pull to refresh, cart count badge, Order again.
+- Touches included: pull to refresh, cart count badge, micro-haptics, subtle press bounce, Order again.
 
 ### Demo data
 - 6 categories: Pain Relief, Vitamins and Supplements, Medical Supplies, Skin Care, Hair Care, Baby Care.
@@ -109,16 +114,16 @@ First version includes:
 
 ### Live routes (verify exact DTO shapes in the backend repo or Swagger)
 - **Auth:** `POST /api/Auth/register`, `POST /api/Auth/login`, `POST /api/Auth/refresh`, `POST /api/Auth/logout`, `GET /api/Auth/me`, `PUT /api/Auth/me`
-- **Products:** `GET /api/Products` (paged: `{ items, total, page, pageSize }`), `GET /api/Products/{id}`, `POST /api/Products`, `PUT /api/Products/{id}`, `DELETE /api/Products/{id}` (writes Admin only)
+- **Products:** `GET /api/Products` (paged: `{ items, total, page, pageSize }`, includes `price`, `originalPrice`, `discountPercent`), `GET /api/Products/{id}`, `POST /api/Products`, `PUT /api/Products/{id}` (accepts optional `discountPrice`), `DELETE /api/Products/{id}` (writes Admin only)
 - **Categories:** `GET /api/Categories`, `GET /api/Categories/{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` (writes Admin only)
-- **Cart:** `GET /api/Cart` (`{ items, totalAmount, itemCount, canCheckout }`; each line has `imageUrl`, `stock`, `isAvailable`), `POST /api/Cart`, `PUT /api/Cart/{id}`, `DELETE /api/Cart/{id}`, `DELETE /api/Cart`
-- **Orders:** `POST /api/Orders` (`shippingAddress?`, `saveAddress`), `GET /api/Orders`, `GET /api/Orders/{id}`, `POST /api/Orders/{id}/cancel`
+- **Cart:** `GET /api/Cart` (`{ items, totalAmount, totalSavings, itemCount, canCheckout }`; each line has `unitPrice`, `originalUnitPrice`, `discountPercent`, `imageUrl`, `stock`, `isAvailable`), `POST /api/Cart`, `PUT /api/Cart/{id}`, `DELETE /api/Cart/{id}`, `DELETE /api/Cart`
+- **Orders:** `POST /api/Orders` (`shippingAddress?`, `saveAddress`, `contactPhone?`, `paymentMethod`), `POST /api/Orders/{id}/pay` (`cardHolderName`, `cardNumber`, `expiry`, `cvv`), `GET /api/Orders`, `GET /api/Orders/{id}`, `POST /api/Orders/{id}/cancel`
 - **Admin:** `PUT /api/admin/products/{id}/stock`, `GET /api/admin/orders`, `GET /api/admin/orders/{id}`, `PUT /api/admin/orders/{id}/status`
 - **Users (Admin only):** `GET /api/Users`, `PUT /api/Users/{id}/role`
 
 Error shapes the app must handle: `{ "message": "..." }` for 400 (`ArgumentException`) and 409 (`InvalidOperationException`), ASP.NET validation errors (`errors` dictionary), 401, 403, 404, 500, plus no network and timeouts.
 
-### Batch 1: complete (before Flutter screens)
+### Batch 1: complete
 - [x] **Products:** `ImageUrl` (NVARCHAR(500), nullable) added to SQL, entity, and DTOs.
 - [x] **Image files:** `wwwroot/images/products/` created, `app.UseStaticFiles()` enabled, `UseHttpsRedirection()` skipped in Development.
 - [x] **Pagination:** `GET /api/Products?page=1&pageSize=20` returns `{ items, total, page, pageSize }` (default 20, max 50).
@@ -127,24 +132,23 @@ Error shapes the app must handle: `{ "message": "..." }` for 400 (`ArgumentExcep
 - [x] **Users:** `Phone`, `Address`, `PUT /api/Auth/me`, and centralized `ValidationService` (password complexity, phone normalization, image URL validation).
 - [x] **Code review fixes:** concurrency handling (409), SQL CHECK constraints (`Stock >= 0`, `Quantity > 0`), `PUT /api/Products/{id}` no longer overwrites stock, short standard JWT claims + Swagger auto-auth.
 - [x] **Postman:** 36-request collection green; Local HTTPS, Local HTTP (LAN), and Production environments configured.
-- [ ] **Load demo data:** run `IbnSinaDemoData.sql` (script ready) before F3a Home screen testing.
+- [ ] **Load demo data:** run `IbnSinaDemoData.sql` (script ready, postponed by learner).
 
-### Batch 2: before checkout and orders screens (F3b)
+### Batch 2: complete (verified in Swagger)
 - [x] **Statuses:** `OrderStatus` is `Pending`, `Shipped`, `Delivered`, `Cancelled` (`Paid` removed).
 - [x] **Cancel:** `POST /api/Orders/{id}/cancel` (owner only, while `Pending`, restores stock in one transaction, 409 on repeat).
-- [ ] **Orders table:** add `PaymentMethod` (`CashOnDelivery`, `Card`), `PaymentStatus` (`Unpaid`, `Paid`, `Refunded`), `ContactPhone`, and `RowVersion`.
-- [ ] **Checkout:** extend `POST /api/Orders` to accept `contactPhone` and `paymentMethod`. Cash orders start `Pending` and `Unpaid`.
-- [ ] **Fake payment:** `POST /api/Orders/{id}/pay` via a fake payment service. Test card approves (`4242 4242 4242 4242`) and declines (`4000 0000 0000 0002`). Never store or log card data. Success sets `PaymentStatus = Paid`.
-- [ ] **Cancel refund:** update cancel endpoint to also set `PaymentStatus = Refunded` if it was a paid card order, and enforce concurrency with `RowVersion`.
-- [ ] **Total calculation:** keep in one shared method.
-- [ ] **Update Postman:** add tests for new checkout body, pay, cancel, double-cancel, weak password, and admin 403 checks.
+- [x] **Orders table (`IbnSinaBatch2.sql`):** added `PaymentMethod` (`CashOnDelivery`, `Card`), `PaymentStatus` (`Unpaid`, `Paid`, `Refunded`), `ContactPhone`, `PaymentReference` (future-proofed for real gateway IDs), and `RowVersion`.
+- [x] **Product discounts (`IbnSinaBatch2.sql` + `ProductPricing`):** added `Products.DiscountPrice` with SQL CHECK constraint, `originalPrice`/`discountPercent` on Product DTOs, `originalUnitPrice`/`discountPercent`/`totalSavings` on Cart DTOs, and discounted price snapshotting at checkout.
+- [x] **Checkout:** extended `POST /api/Orders` to accept `contactPhone` and `paymentMethod` (`CashOnDelivery` / `Card`).
+- [x] **Fake payment:** `IPaymentService` + `FakePaymentService` (`POST /api/Orders/{id}/pay`). Approves valid cards with `FAKE-...` reference, declines cards ending in `0000`. Card data is never stored or logged.
+- [x] **Cancel refund, unpaid card guard & COD auto-paid:** cancel refunds paid orders (`PaymentStatus = Refunded`), admin cannot ship unpaid Card orders (`409`), marking a `CashOnDelivery` order `Delivered` sets `PaymentStatus = Paid`, and `OrderRepository.SaveChangesAsync` catches `DbUpdateConcurrencyException` (`409`).
+- [ ] **Update Postman:** add tests for new checkout body, pay, cancel refund, discounts, and admin 403 checks.
 
 ### Batch 3: before the admin screens (F4)
-- [x] `GET /api/admin/orders?status=&page=`, `GET /api/admin/orders/{id}` (includes buyer name, email, phone).
-- [x] `PUT /api/admin/orders/{id}/status` (forward only: `Pending -> Shipped -> Delivered`).
+- [x] `GET /api/admin/orders?status=&page=`, `GET /api/admin/orders/{id}` (includes buyer name, email, phone, contact phone, payment fields).
+- [x] `PUT /api/admin/orders/{id}/status` (forward only: `Pending -> Shipped -> Delivered`, COD auto-paid on Delivered, unpaid Card blocked from Shipped).
 - [x] `PUT /api/admin/products/{id}/stock` for stock adjustments.
 - [ ] **Admin cancel:** `POST /api/admin/orders/{id}/cancel` (while `Pending`, restores stock in one transaction, sets `Refunded` if paid card order).
-- [ ] **Cash-on-delivery auto-paid:** when an admin marks a Cash order `Delivered`, automatically set `PaymentStatus = Paid`.
 - [ ] `GET /api/admin/products` (includes hidden, search, paged) and show/hide toggle.
 - [ ] `GET /api/admin/products/low-stock` (stock <= 20, including 0).
 - [ ] `GET /api/admin/summary`: pending orders, low-stock count, out-of-stock count, **total sales (`Delivered` orders only)**, customers, last 5 orders, counts by status.
@@ -159,10 +163,10 @@ Error shapes the app must handle: `{ "message": "..." }` for 400 (`ArgumentExcep
 - Test device: Samsung Galaxy S24 Ultra over USB.
 - **Local dev connection:** use USB port forwarding:
   ```bash
-  adb reverse tcp:<httpPort> tcp:<httpPort>
+  adb reverse tcp:5055 tcp:5055
   ```
-  `api_config.dart` defaults to `http://localhost:<httpPort>`. (`UseHttpsRedirection()` is already disabled in Development, and Android cleartext traffic is enabled for debug builds.)
-- **Optional unplugged fallback:** bind API to `0.0.0.0`, allow Windows Firewall port, and swap `api_config.dart` to `http://<PC-IP>:<httpPort>`.
+  `api_config.dart` defaults to `http://localhost:5055`. (`UseHttpsRedirection()` is already disabled in Development, and Android cleartext traffic is enabled for debug builds.)
+- **Optional unplugged fallback:** bind API to `0.0.0.0`, allow Windows Firewall port, and swap `api_config.dart` to `http://<PC-IP>:5055`.
 - Hosting is decided at the end. A hosted API uses HTTPS and removes local setup.
 
 ### Packages (nothing else without asking)
@@ -177,13 +181,14 @@ lib/
     theme/   app_colors.dart, app_text.dart, app_gradients.dart,
              app_radius.dart, app_shadows.dart, app_space.dart, app_theme.dart
     network/ api_client.dart, api_exception.dart, token_storage.dart
-    utils/   formatters.dart
+    utils/   formatters.dart, validators.dart, category_icons.dart
   models/      hand-written classes with fromJson
   services/    auth, product, cart, order, admin
   providers/   auth, cart, orders
   screens/     onboarding, auth, home, product, cart, checkout, orders, profile, admin
-  widgets/     app_background, gradient_button, soft_surface, stock_badge,
-               status_chip, product_card, quantity_selector, skeleton, ...
+  widgets/     app_background, app_button, app_bottom_nav, app_empty_state,
+               glass_surface, press_bounce, soft_surface, stock_badge,
+               status_chip, product_card, quantity_selector, app_skeleton, ...
 assets/images/ logo.png, slider/, onboarding/
 ```
 
@@ -225,7 +230,7 @@ Full visual reference: `docs/design_system.html`. Values must match it.
 | textSecondary | `#5f6b7a` | secondary text |
 | border | `#e3e6ea` | fields, dividers |
 | badge | `#ad3190` | cart count |
-| danger | `#b3261e` | errors, destructive |
+| danger | `#b3261e` | errors, destructive, discount badge & sale price |
 
 Semantic pairs (background / text): success `#e3f3ea` / `#1d5c3a`, low `#fde6e1` / `#8a3a2c`, muted `#e9ebee` / `#5f6b7a`, pending `#e1f3fb` / `#0b5d86`, info (Shipped) `#e6e9f6` / `#3a4a8f`, warn (Unpaid) `#fdf1d8` / `#7a5a0b`, accent (Refunded) `#f1e4f0` / `#7b3a76`.
 
@@ -256,30 +261,30 @@ display 28/800, title 22/800, heading 18/700, body 15/400, label 13/700, caption
 
 ## 6. Roadmap
 
-Order: **B1 (Done)** -> **F1 (Done)** -> **F2 (Done)** -> F3a -> B2 -> F3b -> B3 -> F4 -> F5. Each step ends with something the learner can run.
+Order: **B1 (Done)** -> **F1 (Done)** -> **F2 (Done)** -> **F3a + Part A (Done)** -> **B2 (Done)** -> **F3b (Done)** -> B3 -> F4 -> F5. Each step ends with something the learner can run.
 
 | Step | What | Done when |
 |---|---|---|
 | **B1** | **Done.** Backend batch 1 (+ early B2/B3 endpoints) | Swagger shows image URL, paged products, stock status, phone/address, `PUT /me`. 36-request Postman suite passes. |
 | **F1** | **Done.** Foundation: folders, theme files, API client, token storage, ambient background widget, bounce behavior | The S24 Ultra shows real categories from the API over `adb reverse`. |
 | **F2** | **Done.** Onboarding (placeholders), login, register, session restore, refresh, logout | First launch shows onboarding once. Login, restart and refresh all work. Guest skip works. |
-| **F3a** | Home (logo row, pinned search, placeholder slider, category buttons, grid, skeleton), product page, cart with badge | Browse, search, filter, open a product, add to cart as guest and logged in. |
-| **B2** | Remaining backend batch 2 (payment fields, fake pay, cancel refund, RowVersion) | Checkout with payment method, fake pay, cancel, double-checkout test passes. |
-| **F3b** | Checkout, fake card screen, orders, order details, cancel, order again, profile with edit | Place cash and card orders, cancel one, order again, edit phone and address. |
-| **B3** | Remaining backend batch 3 (admin cancel, cash auto-paid, admin products/low-stock/summary) | All admin endpoints work in Swagger and Postman. |
-| **F4** | Admin: dashboard, orders, products, low stock, users, switch buttons | An admin manages the whole catalog and orders from the phone. |
-| **F5** | Polish: app icon, splash, real slider/onboarding images, offline fonts, README, screenshots, hosting decision, demo script | Clean install on a phone runs the full demo. |
+| **F3a** | **Done.** Home (logo row, pinned frosted search, placeholder slider, category buttons, grid, skeleton), product page, cart with badge, Frosted Liquid Glass chrome, plus Part A (adaptive icon, Android 12+ splash, `PopScope`, `AppEmptyState`) | Browse, search, filter, open a product, add to cart as guest and logged in. |
+| **B2** | **Done.** Payment fields (`PaymentMethod`, `PaymentStatus`, `ContactPhone`, `PaymentReference`, `Orders.RowVersion`), `IPaymentService`/`FakePaymentService`, `POST /api/Orders/{id}/pay`, refund on cancel, COD auto-paid, unpaid card guard, and `Product.DiscountPrice` + `Cart.totalSavings` | Verified in Swagger and pushed to GitHub. |
+| **F3b** | **Done.** Checkout (address, phone, Cash/Card), fake card screen, orders, order details, cancel, order again, profile with edit, plus red discount badges/strikethrough prices on Product Cards, Product Details & Cart (`You save EGP XX.XX`) | Place cash and card orders, cancel one, order again, edit phone and address, see discounts live. |
+| **B3** | Remaining backend batch 3 (admin cancel, admin products/low-stock/summary) | All admin endpoints work in Swagger and Postman. |
+| **F4** | Admin: dashboard, orders, products (with optional discount price), low stock, users, switch buttons | An admin manages the whole catalog and orders from the phone. |
+| **F5** | Polish: real slider/onboarding images, offline fonts, README, screenshots, hosting decision, demo script | Clean install on a phone runs the full demo. |
 
 ### Test checklist for the demo
-1. Guest browses, searches, filters by category, opens a product.
+1. Guest browses, searches, filters by category, opens a product, sees discounted items with red badge and crossed-out price.
 2. Guest taps `+` and is sent to login, then the item is in the cart.
 3. Register with and without a phone (validating password rules). Login. Restart the app and stay logged in.
-4. Add, change quantity, remove, clear. Badge matches.
+4. Add, change quantity, remove, clear. Badge matches; discounted cart shows `"You save EGP XX.XX"`.
 5. A product hidden by the admin shows as unavailable in the cart and blocks checkout.
-6. Cash order and card order (approved and declined test cards).
-7. Cancel a Pending order: stock comes back. Cancel again: fails cleanly (409).
+6. Cash order and card order (approved `4242 4242 4242 4242` and declined `...0000` test cards).
+7. Cancel a Pending order: stock comes back (and paid card order becomes `Refunded`). Cancel again: fails cleanly (409).
 8. Click Checkout twice quickly: one order only.
-9. Admin: change status `Pending -> Shipped -> Delivered` (cash order becomes `Paid`), and cancel a `Pending` order.
+9. Admin: change status `Pending -> Shipped -> Delivered` (cash order becomes `Paid`, unpaid card blocked from `Shipped`), and cancel a `Pending` order.
 10. Non-admin cannot reach admin screens or admin endpoints (403).
 
 ---

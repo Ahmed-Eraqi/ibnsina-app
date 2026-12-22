@@ -65,6 +65,31 @@ class AuthService {
     });
   }
 
+  Future<User> updateProfile({
+    required String fullName,
+    String? phone,
+    String? address,
+  }) {
+    final trimmedPhone = phone?.trim();
+    final trimmedAddress = address?.trim();
+
+    return _apiClient.run(() async {
+      final response = await _apiClient.dio.put<Map<String, dynamic>>(
+        '/api/Auth/me',
+        data: {
+          'fullName': fullName.trim(),
+          'phone': (trimmedPhone == null || trimmedPhone.isEmpty)
+              ? null
+              : trimmedPhone,
+          'address': (trimmedAddress == null || trimmedAddress.isEmpty)
+              ? null
+              : trimmedAddress,
+        },
+      );
+      return User.fromJson(_requireMap(response.data));
+    });
+  }
+
   Future<void> logout() {
     return _apiClient.run(() async {
       await _apiClient.dio.post<void>('/api/Auth/logout');

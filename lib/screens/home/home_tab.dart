@@ -11,11 +11,11 @@ import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_space.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/utils/category_icons.dart';
 import '../../models/category.dart';
 import '../../models/product.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
-import '../../services/category_service.dart';
 import '../../services/product_service.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_logo_tile.dart';
@@ -32,14 +32,22 @@ import '../product/product_detail_screen.dart';
 class HomeTab extends StatefulWidget {
   const HomeTab({
     super.key,
-    required this.categoryService,
     required this.productService,
+    required this.categories,
+    required this.selectedCategoryId,
+    required this.clearSearchSignal,
+    required this.onCategorySelected,
+    required this.onRefreshCategories,
     required this.onSignInTap,
     required this.onAvatarTap,
   });
 
-  final CategoryService categoryService;
   final ProductService productService;
+  final List<Category> categories;
+  final int? selectedCategoryId;
+  final int clearSearchSignal;
+  final ValueChanged<int?> onCategorySelected;
+  final Future<void> Function() onRefreshCategories;
   final VoidCallback onSignInTap;
   final VoidCallback onAvatarTap;
 
@@ -57,8 +65,6 @@ class _HomeTabState extends State<HomeTab> {
   Timer? _searchDebounce;
   int _requestGeneration = 0;
 
-  List<Category> _categories = const [];
-  int? _selectedCategoryId;
   String _searchText = '';
 
   List<Product> _products = const [];
@@ -76,7 +82,34 @@ class _HomeTabState extends State<HomeTab> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    _loadInitialData();
+    _loadProducts(reset: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    final clearRequested =
+        widget.clearSearchSignal != oldWidget.clearSearchSignal;
+    final categoryChanged =
+        widget.selectedCategoryId != oldWidget.selectedCategoryId;
+
+    if (clearRequested) {
+      _searchDebounce?.cancel();
+      _searchController.clear();
+      _searchText = '';
+    }
+
+    if (clearRequested || categoryChanged) {
+      if (_scrollController.hasClients && _scrollController.offset > 0) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+        );
+      }
+      _loadProducts(reset: true);
+    }
   }
 
   @override
@@ -86,23 +119,6 @@ class _HomeTabState extends State<HomeTab> {
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadInitialData() async {
-    await Future.wait([
-      _loadCategories(),
-      _loadProducts(reset: true),
-    ]);
-  }
-
-  Future<void> _loadCategories() async {
-    try {
-      final items = await widget.categoryService.getAll();
-      if (!mounted) return;
-      setState(() => _categories = items);
-    } catch (_) {
-      // Products can still load and display even if categories fail temporarily.
-    }
   }
 
   Future<void> _loadProducts({
@@ -128,7 +144,7 @@ class _HomeTabState extends State<HomeTab> {
     try {
       final result = await widget.productService.getProducts(
         search: _isSearching ? _searchText.trim() : null,
-        categoryId: _isSearching ? null : _selectedCategoryId,
+        categoryId: _isSearching ? null : widget.selectedCategoryId,
         page: nextPage,
         pageSize: _pageSize,
       );
@@ -196,15 +212,14 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   void _selectCategory(int? categoryId) {
-    if (_selectedCategoryId == categoryId) return;
+    if (widget.selectedCategoryId == categoryId) return;
     HapticFeedback.selectionClick();
-    setState(() => _selectedCategoryId = categoryId);
-    _loadProducts(reset: true);
+    widget.onCategorySelected(categoryId);
   }
 
   Future<void> _onRefresh() async {
     await Future.wait([
-      _loadCategories(),
+      widget.onRefreshCategories(),
       _loadProducts(reset: true, showSkeleton: false),
     ]);
   }
@@ -315,8 +330,8 @@ class _HomeTabState extends State<HomeTab> {
                           _HomeBannerSlider(isPaused: _isSearching),
                           const SizedBox(height: AppSpace.m),
                           _CategoryStrip(
-                            categories: _categories,
-                            selectedCategoryId: _selectedCategoryId,
+                            categories: widget.categories,
+                            selectedCategoryId: widget.selectedCategoryId,
                             onSelect: _selectCategory,
                           ),
                           const SizedBox(height: AppSpace.m),
@@ -425,7 +440,7 @@ class _HomeTabState extends State<HomeTab> {
     }
 
     if (_products.isEmpty) {
-      final hasFilters = _isSearching || _selectedCategoryId != null;
+      final hasFilters = _isSearching || widget.selectedCategoryId != null;
 
       return [
         SliverFillRemaining(
@@ -477,11 +492,13 @@ class _HomeTabState extends State<HomeTab> {
                     onPressed: () {
                       _searchDebounce?.cancel();
                       _searchController.clear();
-                      setState(() {
-                        _searchText = '';
-                        _selectedCategoryId = null;
-                      });
-                      _loadProducts(reset: true);
+                      final hadCategory = widget.selectedCategoryId != null;
+                      setState(() => _searchText = '');
+                      if (hadCategory) {
+                        widget.onCategorySelected(null);
+                      } else {
+                        _loadProducts(reset: true);
+                      }
                     },
                   ),
                 ],
@@ -960,21 +977,6 @@ class _CategoryStrip extends StatelessWidget {
   final int? selectedCategoryId;
   final ValueChanged<int?> onSelect;
 
-  IconData _iconForCategory(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('pain')) return Icons.medication_outlined;
-    if (lower.contains('vitamin') || lower.contains('supplement')) {
-      return Icons.wb_sunny_outlined;
-    }
-    if (lower.contains('medical') || lower.contains('suppl')) {
-      return Icons.medical_services_outlined;
-    }
-    if (lower.contains('skin')) return Icons.spa_outlined;
-    if (lower.contains('hair')) return Icons.face_retouching_natural_outlined;
-    if (lower.contains('baby')) return Icons.child_friendly_outlined;
-    return Icons.local_pharmacy_outlined;
-  }
-
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -995,7 +997,7 @@ class _CategoryStrip extends StatelessWidget {
               : selectedCategoryId == category!.id;
           final label = isAll ? 'All' : category!.name;
           final icon =
-              isAll ? Icons.grid_view_rounded : _iconForCategory(label);
+              isAll ? Icons.grid_view_rounded : iconForCategoryName(label);
 
           return PressBounce(
             child: InkWell(

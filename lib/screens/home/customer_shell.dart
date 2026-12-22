@@ -1,36 +1,39 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/network/api_exception.dart';
-import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_radius.dart';
-import '../../core/theme/app_shadows.dart';
-import '../../core/theme/app_space.dart';
-import '../../core/theme/app_text.dart';
-import '../../core/utils/formatters.dart';
-import '../../models/user.dart';
-import '../../providers/auth_provider.dart';
+import '../../models/category.dart';
 import '../../providers/cart_provider.dart';
+import '../../services/cart_service.dart';
 import '../../services/category_service.dart';
+import '../../services/order_service.dart';
 import '../../services/product_service.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_bottom_nav.dart';
-import '../../widgets/app_button.dart';
 import '../auth/login_screen.dart';
 import '../cart/cart_tab.dart';
+import '../checkout/checkout_screen.dart';
+import '../orders/orders_tab.dart';
+import '../profile/profile_tab.dart';
 import 'home_tab.dart';
 
 /// Main customer shell hosting the Home, Cart, Orders, and Profile tabs
 /// above the floating Frosted Liquid Glass capsule bottom bar.
+/// Owns shared live categories once (avoiding duplicate fetches between Home and Cart)
+/// and intercepts Android back / swipe-back on non-Home tabs to return to Home.
 class CustomerShell extends StatefulWidget {
   const CustomerShell({
     super.key,
     required this.categoryService,
     required this.productService,
+    required this.cartService,
+    required this.orderService,
   });
 
   final CategoryService categoryService;
   final ProductService productService;
+  final CartService cartService;
+  final OrderService orderService;
 
   @override
   State<CustomerShell> createState() => _CustomerShellState();
@@ -38,6 +41,35 @@ class CustomerShell extends StatefulWidget {
 
 class _CustomerShellState extends State<CustomerShell> {
   int _currentTab = 0;
+  List<Category> _categories = const [];
+  int? _selectedCategoryId;
+  int _clearSearchSignal = 0;
+  bool _isOpeningCheckout = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    try {
+      final items = await widget.categoryService.getAll();
+      if (!mounted) return;
+      setState(() => _categories = items);
+    } catch (_) {
+      // Products can still load and display even if categories fail temporarily.
+    }
+  }
+
+  void _jumpToCategory(Category category) {
+    setState(() {
+      _currentTab = 0;
+      _selectedCategoryId = category.id;
+      // Signal HomeTab to clear any active search text and reload with this category.
+      _clearSearchSignal++;
+    });
+  }
 
   Future<void> _openLogin() async {
     await Navigator.of(context).push<bool>(
@@ -45,6 +77,27 @@ class _CustomerShellState extends State<CustomerShell> {
         builder: (_) => const LoginScreen(fromOnboarding: false),
       ),
     );
+  }
+
+  Future<void> _openCheckout() async {
+    if (_isOpeningCheckout) return;
+    _isOpeningCheckout = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => CheckoutScreen(
+            orderService: widget.orderService,
+            cartService: widget.cartService,
+            onOrderCreated: () {
+              if (!mounted) return;
+              setState(() => _currentTab = 2);
+            },
+          ),
+        ),
+      );
+    } finally {
+      _isOpeningCheckout = false;
+    }
   }
 
   @override
@@ -75,370 +128,56 @@ class _CustomerShellState extends State<CustomerShell> {
       ),
     ];
 
-    return AppBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        // Let scrollable content glide cleanly behind the floating frosted capsule bar.
-        extendBody: true,
-        body: IndexedStack(
-          index: _currentTab,
-          children: [
-            HomeTab(
-              categoryService: widget.categoryService,
-              productService: widget.productService,
-              onSignInTap: _openLogin,
-              onAvatarTap: () => setState(() => _currentTab = 3),
-            ),
-            CartTab(
-              onSignInTap: _openLogin,
-              onBrowseProducts: () => setState(() => _currentTab = 0),
-            ),
-            _OrdersPlaceholderTab(onSignInTap: _openLogin),
-            _ProfileTab(onSignInTap: _openLogin),
-          ],
-        ),
-        bottomNavigationBar: AppBottomNav(
-          items: navItems,
-          currentIndex: _currentTab,
-          onTap: (index) => setState(() => _currentTab = index),
-        ),
-      ),
-    );
-  }
-}
-
-class _OrdersPlaceholderTab extends StatelessWidget {
-  const _OrdersPlaceholderTab({required this.onSignInTap});
-
-  final VoidCallback onSignInTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isLoggedIn = context.watch<AuthProvider>().isLoggedIn;
-    final bottomPadding =
-        MediaQuery.paddingOf(context).bottom + AppSpace.floatingNavClearance;
-
-    return SafeArea(
-      bottom: false,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            AppSpace.xl,
-            AppSpace.xl,
-            AppSpace.xl,
-            bottomPadding,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+    return PopScope(
+      canPop: _currentTab == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        HapticFeedback.selectionClick();
+        setState(() => _currentTab = 0);
+      },
+      child: AppBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          // Let scrollable content glide cleanly behind the floating frosted capsule bar.
+          extendBody: true,
+          body: IndexedStack(
+            index: _currentTab,
             children: [
-              Container(
-                width: AppSpace.xxl * 2 + AppSpace.s,
-                height: AppSpace.xxl * 2 + AppSpace.s,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: AppRadius.largeBorder,
-                  border: Border.all(color: AppColors.surface, width: 1.5),
-                  boxShadow: AppShadows.soft,
-                ),
-                child: const Icon(
-                  Icons.receipt_long_outlined,
-                  color: AppColors.primary,
-                  size: AppSpace.xxl,
-                ),
+              HomeTab(
+                productService: widget.productService,
+                categories: _categories,
+                selectedCategoryId: _selectedCategoryId,
+                clearSearchSignal: _clearSearchSignal,
+                onCategorySelected: (categoryId) {
+                  setState(() => _selectedCategoryId = categoryId);
+                },
+                onRefreshCategories: _loadCategories,
+                onSignInTap: _openLogin,
+                onAvatarTap: () => setState(() => _currentTab = 3),
               ),
-              const SizedBox(height: AppSpace.l),
-              Text(
-                isLoggedIn ? 'Your orders' : 'Sign in to view your orders',
-                style: AppText.heading,
-                textAlign: TextAlign.center,
+              CartTab(
+                quickCategories: _categories,
+                onSignInTap: _openLogin,
+                onBrowseProducts: () => setState(() => _currentTab = 0),
+                onSelectCategory: _jumpToCategory,
+                onCheckout: _openCheckout,
               ),
-              const SizedBox(height: AppSpace.s),
-              Text(
-                isLoggedIn
-                    ? 'Checkout, order history, and cancellation are coming in Milestone F3b.'
-                    : 'Track pending deliveries, view receipts, and reorder past purchases.',
-                style: AppText.body.copyWith(color: AppColors.textSecondary),
-                textAlign: TextAlign.center,
+              OrdersTab(
+                orderService: widget.orderService,
+                cartService: widget.cartService,
+                onSignInTap: _openLogin,
+                onBrowseProducts: () => setState(() => _currentTab = 0),
               ),
-              if (!isLoggedIn) ...[
-                const SizedBox(height: AppSpace.l),
-                AppButton(
-                  label: 'Sign in',
-                  small: true,
-                  onPressed: onSignInTap,
-                ),
-              ],
+              ProfileTab(onSignInTap: _openLogin),
             ],
+          ),
+          bottomNavigationBar: AppBottomNav(
+            items: navItems,
+            currentIndex: _currentTab,
+            onTap: (index) => setState(() => _currentTab = index),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ProfileTab extends StatefulWidget {
-  const _ProfileTab({required this.onSignInTap});
-
-  final VoidCallback onSignInTap;
-
-  @override
-  State<_ProfileTab> createState() => _ProfileTabState();
-}
-
-class _ProfileTabState extends State<_ProfileTab> {
-  bool _isRefreshing = false;
-  bool _isLoggingOut = false;
-
-  Future<void> _testRefresh() async {
-    setState(() => _isRefreshing = true);
-    try {
-      final response = await context.read<AuthProvider>().refreshSession();
-      if (!mounted) return;
-      final expiryText = Formatters.localDateTime(response.expiresAt);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Session refreshed. Expires $expiryText.')),
-      );
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isRefreshing = false);
-      }
-    }
-  }
-
-  Future<void> _logout() async {
-    setState(() => _isLoggingOut = true);
-    await context.read<AuthProvider>().logout();
-    if (mounted) {
-      setState(() => _isLoggingOut = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    final user = auth.user;
-    final bottomPadding =
-        MediaQuery.paddingOf(context).bottom + AppSpace.floatingNavClearance;
-
-    if (user == null) {
-      return SafeArea(
-        bottom: false,
-        child: Center(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              AppSpace.xl,
-              AppSpace.xl,
-              AppSpace.xl,
-              bottomPadding,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: AppSpace.xxl * 2 + AppSpace.s,
-                  height: AppSpace.xxl * 2 + AppSpace.s,
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: AppRadius.largeBorder,
-                    border: Border.all(color: AppColors.surface, width: 1.5),
-                    boxShadow: AppShadows.soft,
-                  ),
-                  child: const Icon(
-                    Icons.person_outline_rounded,
-                    color: AppColors.primary,
-                    size: AppSpace.xxl,
-                  ),
-                ),
-                const SizedBox(height: AppSpace.l),
-                Text(
-                  'Sign in to your account',
-                  style: AppText.heading,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpace.s),
-                Text(
-                  'Save your delivery address, view order history, and check out faster.',
-                  style: AppText.body.copyWith(color: AppColors.textSecondary),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpace.l),
-                AppButton(
-                  label: 'Sign in',
-                  small: true,
-                  onPressed: widget.onSignInTap,
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpace.l,
-          AppSpace.l,
-          AppSpace.l,
-          bottomPadding,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Profile', style: AppText.title),
-            const SizedBox(height: AppSpace.l),
-            _ProfileCard(user: user),
-            const SizedBox(height: AppSpace.l),
-            if (auth.isAdmin) ...[
-              AppButton(
-                label: 'Switch to admin',
-                variant: AppButtonVariant.primary,
-                icon: Icons.admin_panel_settings_outlined,
-                onPressed: auth.switchToAdmin,
-              ),
-              const SizedBox(height: AppSpace.m),
-            ],
-            AppButton(
-              label: 'Refresh session',
-              variant: AppButtonVariant.secondary,
-              icon: Icons.sync_rounded,
-              isLoading: _isRefreshing,
-              onPressed: _isRefreshing || _isLoggingOut ? null : _testRefresh,
-            ),
-            const SizedBox(height: AppSpace.m),
-            AppButton(
-              label: 'Sign out',
-              variant: AppButtonVariant.danger,
-              icon: Icons.logout_rounded,
-              isLoading: _isLoggingOut,
-              onPressed: _isLoggingOut || _isRefreshing ? null : _logout,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({required this.user});
-
-  final User user;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.l),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.largeBorder,
-        border: Border.all(color: AppColors.surface, width: 1.5),
-        boxShadow: AppShadows.card,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  user.fullName,
-                  style: AppText.heading,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.m,
-                  vertical: AppSpace.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: user.isAdmin ? AppColors.infoBg : AppColors.successBg,
-                  borderRadius: AppRadius.fullBorder,
-                ),
-                child: Text(
-                  user.role,
-                  style: AppText.badge.copyWith(
-                    color: user.isAdmin
-                        ? AppColors.infoText
-                        : AppColors.successText,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.m),
-          const Divider(),
-          const SizedBox(height: AppSpace.m),
-          _InfoRow(
-            icon: Icons.email_outlined,
-            label: 'Email',
-            value: user.email,
-          ),
-          const SizedBox(height: AppSpace.m),
-          _InfoRow(
-            icon: Icons.phone_outlined,
-            label: 'Phone',
-            value: (user.phone != null && user.phone!.trim().isNotEmpty)
-                ? user.phone!
-                : 'Not added yet',
-          ),
-          const SizedBox(height: AppSpace.m),
-          _InfoRow(
-            icon: Icons.location_on_outlined,
-            label: 'Delivery address',
-            value: (user.address != null && user.address!.trim().isNotEmpty)
-                ? user.address!
-                : 'Not added yet',
-          ),
-          const SizedBox(height: AppSpace.m),
-          _InfoRow(
-            icon: Icons.calendar_today_outlined,
-            label: 'Member since',
-            value: Formatters.localDateTime(user.createdAt),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: AppColors.accent, size: AppSpace.l + AppSpace.xs),
-        const SizedBox(width: AppSpace.m),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: AppText.caption),
-              const SizedBox(height: AppSpace.xs),
-              Text(value, style: AppText.body),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

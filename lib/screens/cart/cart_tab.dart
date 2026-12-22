@@ -9,24 +9,34 @@ import '../../core/theme/app_space.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/cart.dart';
+import '../../models/category.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/app_empty_state.dart';
+import '../../widgets/discount_badge.dart';
 import '../../widgets/product_image.dart';
 import '../../widgets/quantity_selector.dart';
 
 /// Cart tab connected to CartProvider.
 /// Handles guest prompt, loading/empty/error states, quantity steppers,
-/// unavailable/stock-dropped warnings, clear cart confirmation, and total summary.
+/// discounted prices & savings, unavailable/stock-dropped warnings,
+/// clear cart confirmation, and Checkout navigation.
 class CartTab extends StatelessWidget {
   const CartTab({
     super.key,
+    required this.quickCategories,
     required this.onSignInTap,
     required this.onBrowseProducts,
+    required this.onSelectCategory,
+    required this.onCheckout,
   });
 
+  final List<Category> quickCategories;
   final VoidCallback onSignInTap;
   final VoidCallback onBrowseProducts;
+  final ValueChanged<Category> onSelectCategory;
+  final VoidCallback onCheckout;
 
   Future<void> _updateQuantity(
     BuildContext context,
@@ -142,12 +152,15 @@ class CartTab extends StatelessWidget {
     if (!isLoggedIn) {
       return SafeArea(
         bottom: false,
-        child: _CartCenterState(
+        child: AppEmptyState(
           icon: Icons.shopping_cart_outlined,
+          accentTopIcon: Icons.medication_rounded,
+          accentBottomIcon: Icons.local_pharmacy_outlined,
           title: 'Sign in to view your cart',
           message:
               'Browse products freely and sign in whenever you are ready to order.',
           actionLabel: 'Sign in',
+          actionIcon: Icons.login_rounded,
           onAction: onSignInTap,
           bottomPadding: bottomPadding,
         ),
@@ -167,11 +180,14 @@ class CartTab extends StatelessWidget {
     if (cartProvider.errorMessage != null && cart.isEmpty) {
       return SafeArea(
         bottom: false,
-        child: _CartCenterState(
+        child: AppEmptyState(
           icon: Icons.wifi_off_rounded,
+          accentTopIcon: Icons.sync_problem_rounded,
+          accentBottomIcon: Icons.refresh_rounded,
           title: 'Could not load your cart',
           message: cartProvider.errorMessage!,
           actionLabel: 'Try again',
+          actionIcon: Icons.refresh_rounded,
           onAction: () => cartProvider.loadCart(),
           bottomPadding: bottomPadding,
         ),
@@ -181,12 +197,18 @@ class CartTab extends StatelessWidget {
     if (cart.isEmpty) {
       return SafeArea(
         bottom: false,
-        child: _CartCenterState(
-          icon: Icons.shopping_cart_outlined,
+        child: AppEmptyState(
+          icon: Icons.shopping_bag_outlined,
+          accentTopIcon: Icons.medication_rounded,
+          accentBottomIcon: Icons.health_and_safety_outlined,
           title: 'Your cart is empty',
-          message: 'Add medicines and health products to see them here.',
+          message:
+              'Add medicines and health essentials to start an order from IbnSina Pharma.',
           actionLabel: 'Browse products',
+          actionIcon: Icons.storefront_outlined,
           onAction: onBrowseProducts,
+          quickCategories: quickCategories,
+          onCategoryTap: onSelectCategory,
           bottomPadding: bottomPadding,
         ),
       );
@@ -254,10 +276,7 @@ class CartTab extends StatelessWidget {
             const SizedBox(height: AppSpace.xs),
             _CartSummaryCard(
               cart: cart,
-              onCheckout: () => _showSnackBar(
-                context,
-                'Checkout is coming in Milestone F3b.',
-              ),
+              onCheckout: onCheckout,
             ),
           ],
         ),
@@ -323,11 +342,37 @@ class _CartRowCard extends StatelessWidget {
                     style: AppText.caption.copyWith(color: AppColors.danger),
                   )
                 else ...[
-                  Text(
-                    Formatters.price(item.lineTotal),
-                    style: AppText.price,
-                    maxLines: 1,
-                  ),
+                  if (item.hasDiscount) ...[
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            Formatters.price(item.originalLineTotal!),
+                            style: AppText.caption.copyWith(
+                              color: AppColors.textSecondary,
+                              decoration: TextDecoration.lineThrough,
+                              decorationColor: AppColors.textSecondary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.s),
+                        DiscountBadge(discountPercent: item.discountPercent!),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      Formatters.price(item.lineTotal),
+                      style: AppText.price.copyWith(color: AppColors.danger),
+                      maxLines: 1,
+                    ),
+                  ] else
+                    Text(
+                      Formatters.price(item.lineTotal),
+                      style: AppText.price,
+                      maxLines: 1,
+                    ),
                   if (item.exceedsStock) ...[
                     const SizedBox(height: AppSpace.xs),
                     Text(
@@ -421,6 +466,37 @@ class _CartSummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (cart.totalSavings > 0) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.m,
+                vertical: AppSpace.s,
+              ),
+              decoration: const BoxDecoration(
+                color: AppColors.successBg,
+                borderRadius: AppRadius.mediumBorder,
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.local_offer_outlined,
+                    color: AppColors.successText,
+                    size: 18,
+                  ),
+                  const SizedBox(width: AppSpace.s),
+                  Expanded(
+                    child: Text(
+                      'You save ${Formatters.price(cart.totalSavings)}',
+                      style: AppText.label.copyWith(
+                        color: AppColors.successText,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.m),
+          ],
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -449,76 +525,6 @@ class _CartSummaryCard extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _CartCenterState extends StatelessWidget {
-  const _CartCenterState({
-    required this.icon,
-    required this.title,
-    required this.message,
-    required this.actionLabel,
-    required this.onAction,
-    required this.bottomPadding,
-  });
-
-  final IconData icon;
-  final String title;
-  final String message;
-  final String actionLabel;
-  final VoidCallback onAction;
-  final double bottomPadding;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpace.xl,
-          AppSpace.xl,
-          AppSpace.xl,
-          bottomPadding,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: AppSpace.xxl * 2 + AppSpace.s,
-              height: AppSpace.xxl * 2 + AppSpace.s,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: AppRadius.largeBorder,
-                border: Border.all(color: AppColors.surface, width: 1.5),
-                boxShadow: AppShadows.soft,
-              ),
-              child: Icon(
-                icon,
-                color: AppColors.primary,
-                size: AppSpace.xxl,
-              ),
-            ),
-            const SizedBox(height: AppSpace.l),
-            Text(
-              title,
-              style: AppText.heading,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpace.s),
-            Text(
-              message,
-              style: AppText.body.copyWith(color: AppColors.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpace.l),
-            AppButton(
-              label: actionLabel,
-              small: true,
-              onPressed: onAction,
-            ),
-          ],
-        ),
       ),
     );
   }

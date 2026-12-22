@@ -2,12 +2,16 @@ import '../core/config/api_config.dart';
 
 /// Matches backend ProductListItemDto and ProductDetailDto.
 /// [description] is null on list items and populated on GET /api/Products/{id}.
+/// When discounted, [price] is the effective sale price and [originalPrice] /
+/// [discountPercent] carry the original price and integer discount percentage.
 class Product {
   const Product({
     required this.id,
     required this.name,
     this.description,
     required this.price,
+    this.originalPrice,
+    this.discountPercent,
     required this.stock,
     required this.category,
     required this.categoryId,
@@ -19,6 +23,8 @@ class Product {
   final String name;
   final String? description;
   final double price;
+  final double? originalPrice;
+  final int? discountPercent;
   final int stock;
   final String category;
   final int categoryId;
@@ -27,6 +33,11 @@ class Product {
 
   bool get isOutOfStock => stockStatus == 'OutOfStock' || stock <= 0;
   bool get isLowStock => stockStatus == 'Low';
+  bool get hasDiscount =>
+      discountPercent != null &&
+      discountPercent! > 0 &&
+      originalPrice != null &&
+      originalPrice! > price;
   String? get resolvedImageUrl => ApiConfig.resolveImageUrl(imageUrl);
 
   factory Product.fromJson(Map<String, dynamic> json) {
@@ -35,6 +46,8 @@ class Product {
       name: (json['name'] as String?) ?? '',
       description: json['description'] as String?,
       price: (json['price'] as num?)?.toDouble() ?? 0,
+      originalPrice: (json['originalPrice'] as num?)?.toDouble(),
+      discountPercent: (json['discountPercent'] as num?)?.toInt(),
       stock: (json['stock'] as num?)?.toInt() ?? 0,
       category: (json['category'] as String?) ?? '',
       categoryId: (json['categoryId'] as num?)?.toInt() ?? 0,

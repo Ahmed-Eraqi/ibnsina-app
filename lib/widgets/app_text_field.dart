@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_colors.dart';
@@ -20,6 +21,15 @@ class AppTextField extends StatefulWidget {
     this.autofillHints,
     this.onFieldSubmitted,
     this.enabled = true,
+    this.maxLines = 1,
+    this.minLines,
+    this.inputFormatters,
+    this.autocorrect = true,
+    this.enableSuggestions = true,
+    this.textCapitalization = TextCapitalization.none,
+    this.suffixIcon,
+    this.onChanged,
+    this.focusNode,
   });
 
   final String label;
@@ -33,6 +43,15 @@ class AppTextField extends StatefulWidget {
   final Iterable<String>? autofillHints;
   final ValueChanged<String>? onFieldSubmitted;
   final bool enabled;
+  final int maxLines;
+  final int? minLines;
+  final List<TextInputFormatter>? inputFormatters;
+  final bool autocorrect;
+  final bool enableSuggestions;
+  final TextCapitalization textCapitalization;
+  final Widget? suffixIcon;
+  final ValueChanged<String>? onChanged;
+  final FocusNode? focusNode;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -58,13 +77,21 @@ class _AppTextFieldState extends State<AppTextField> {
         ),
         TextFormField(
           controller: widget.controller,
+          focusNode: widget.focusNode,
           enabled: widget.enabled,
           keyboardType: widget.keyboardType,
           textInputAction: widget.textInputAction,
           obscureText: _obscured,
           autofillHints: widget.autofillHints,
           validator: widget.validator,
+          onChanged: widget.onChanged,
           onFieldSubmitted: widget.onFieldSubmitted,
+          maxLines: widget.obscureText ? 1 : widget.maxLines,
+          minLines: widget.obscureText ? 1 : widget.minLines,
+          inputFormatters: widget.inputFormatters,
+          autocorrect: widget.autocorrect,
+          enableSuggestions: widget.enableSuggestions,
+          textCapitalization: widget.textCapitalization,
           style: AppText.body,
           decoration: InputDecoration(
             hintText: widget.hintText,
@@ -91,7 +118,16 @@ class _AppTextFieldState extends State<AppTextField> {
                       color: AppColors.textSecondary,
                     ),
                   )
-                : null,
+                : widget.suffixIcon != null
+                    ? Center(
+                        widthFactor: 1.0,
+                        heightFactor: 1.0,
+                        child: widget.suffixIcon,
+                      )
+                    : null,
+            suffixIconConstraints: widget.obscureText
+                ? null
+                : const BoxConstraints(minWidth: 0, minHeight: 0),
           ),
         ),
       ],

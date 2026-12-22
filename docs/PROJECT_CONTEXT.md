@@ -2,12 +2,12 @@
 
 **Purpose of this file:** a complete record of everything built, decided and explained so far in a long tutoring conversation, written so that **any AI agent (or human) can read it and continue helping this learner correctly**, without having seen the original chat.
 
-**Last updated:** 20 December 2026 (new: Section 18 — Supervisor Review Refinements: clean JWT claims, `ValidationService` with password regex, Swagger auto-authorize, Admin stock update endpoint, Cancel order with stock restore, Admin order management with buyer details and forward-only status updates, and Checkout `SaveAddress` + profile-address fallback. All stale status notes and in-place code blocks synced.)
+**Last updated:** 21 December 2026 (new: Section 19 — Backend Batch 2: `IbnSinaBatch2.sql`, `PaymentMethods`/`PaymentStatuses`, `Order` payment/phone/`RowVersion` fields, `IPaymentService`/`FakePaymentService`, `POST /api/Orders/{id}/pay`, refund on cancel, unpaid card shipping guard, COD auto-paid on `Delivered`, `Product.DiscountPrice` + `ProductPricing` + `CartDto.TotalSavings`; plus Flutter F1, F2, F3a & Part A completed. All in-place code blocks in Sections 7.2, 14.1, and 15.1 are synced to the latest code.)
 
 **How to use it (for an AI agent):**
 1. Read **Section 1** first. It describes the learner and *how* they must be taught. Ignoring it will frustrate them.
 2. Read **Section 2** for the big picture and the current status.
-3. The active work is the **Ibn Sina API (Sections 7, 14, 15, 17, 18)** and the planned **Flutter Android app (Section 16)**. Section 16 also **corrects earlier assumptions** (customers are individuals, not pharmacies). **Code blocks in 7.4, 14.7, 15.7, 17.4 and 18.4 are kept current.** Section 18.3 tells you where the current code of every file in the solution lives. If two blocks ever disagree, the one in the **newest section wins**.
+3. The active work is the **Ibn Sina API (Sections 7, 14, 15, 17, 18, 19)** and the **Flutter Android app (Section 16, 19.2)**. Section 16 also **corrects earlier assumptions** (customers are individuals, not pharmacies). **All code blocks in 7.2, 14.1, and 15.1 are kept current.** Section 19.3 tells you where the current code of every file in the solution lives.
 4. **Section 8** is the roadmap. **Section 10** lists the do's and don'ts for future help.
 
 ---
@@ -31,7 +31,8 @@
 15. Session 4 PDF (course "Session 12"): Orders, transactions, stock safety, shared Postman collection
 16. Phase 2: the IbnSina Pharma Android app (Flutter plan), design system, plan review
 17. Backend Batch 1 (images, stock status, pagination, profile, UTC dates, cart details, demo data, Postman) **(DONE)**
-18. Supervisor Review Refinements (clean JWT claims, ValidationService, Swagger auto-auth, Stock cycle, Admin orders, Saved-address checkout) **(DONE — LATEST)**
+18. Supervisor Review Refinements (clean JWT claims, ValidationService, Swagger auto-auth, Stock cycle, Admin orders, Saved-address checkout) **(DONE)**
+19. Backend Batch 2 (Payments, Discounts & Concurrency) + Flutter F1–F3a **(DONE — LATEST)**
 
 ---
 
@@ -57,7 +58,7 @@
 6. When they paste an error, ask for the **exact message** and fix only that.
 7. Say what is **unverified**. Assistants have **no .NET SDK** available, so none of the code was compiled by the assistant. The learner's own builds are the verification.
 
-**Working with several assistants:** the learner alternates between assistants (usage limits) and plans to use the **Antigravity agent** to write the Flutter code from the plan. Verify pasted replies against this file and the real code, keep step numbering consistent, and never redo a step that is recorded as done.
+**Working with several assistants:** the learner alternates between assistants (usage limits) and uses the **Antigravity agent** to write the Flutter code from `docs/PLAN.md`. Verify pasted replies against this file and the real code, keep step numbering consistent, and never redo a step that is recorded as done.
 
 **Things to avoid:** big-bang answers with many unrelated steps, unexplained jargon, premature advanced patterns (MediatR, CQRS, AutoMapper, generic repositories, unit of work), and assuming knowledge of C# syntax.
 
@@ -70,41 +71,35 @@
 1. **OOP exercise** (C#/.NET School Management System). Built file by file, confirmed working.
 2. **Data Structures PDF** (Session 3) and `DataStructuresLab` console project.
 3. **Backend Session 9–12** (ASP.NET Core Web API, Clean Architecture): Products, Categories, SQL Server LocalDB (`IbnSinaPharma`), JWT Auth with SHA-256 rotating refresh tokens, Admin/User roles, Cart CRUD, Orders with transactional checkout & `RowVersion` optimistic concurrency, and Postman E2E suite.
-4. **Phase 2 Planning (8–10 Dec 2026):** `PLAN(1).md` (Flutter Android app) and `IbnSina Pharma design system(4).html` (v4 visual reference) created and reviewed.
-5. **Backend Batch 1 (10–14 Dec 2026):** B1.1–B1.8 built and verified (`ImageUrl`, `wwwroot` static files, `StockStatus`, `ProductUpdateDto`, 409 concurrency, pagination, `Phone`/`Address` + `PUT /api/Auth/me`, UTC `Z` dates, Cart details `imageUrl`/`stock`/`isAvailable`/`itemCount`/`canCheckout`). B1.9 delivered 36-request Postman collection (run green by learner on 14 Dec) and `IbnSinaDemoData.sql` (deliberately not run yet). Review fixes #5 (`UseHttpsRedirection` outside Development), #3 (search trim), #1 (hidden product blocked in cart update) applied.
-6. **Supervisor Code Review & Refinements (20 Dec 2026 — Section 18):**
-   - **Step 1 (JWT Claims):** Switched `JwtTokenService` to standard short claims (`sub`, `email`, `name`, `role`, `jti`), disabled `MapInboundClaims` in `Program.cs`, and updated `ClaimsPrincipalExtensions.GetUserId()` to read `"sub"` with fallback. Verified in `jwt.io`.
-   - **Step 2 (`ValidationService`):** Created singleton `ValidationService` in `Application/Services/` with compiled password complexity Regex (8–100 chars, upper, lower, digit, special), `CleanPhone`, and `CleanImageUrl`. Integrated into `AuthService` and `ProductService` (plus `Name`/`Description` trimming). Verified in Swagger.
-   - **Step 3 (Swagger Auto-Auth):** Added `IbnSina/wwwroot/swagger-auto-auth.js` and enabled `EnablePersistAuthorization()` + `InjectJavascript("/swagger-auto-auth.js")` in `Program.cs`. Verified in Swagger.
-   - **Step 4A (Admin Stock Update):** Added `UpdateStockDto`, `IProductRepository.GetByIdAsync`, `ProductService.UpdateStockAsync`, and `AdminProductsController` (`PUT /api/admin/products/{id}/stock`). Verified in Swagger.
-   - **Step 4B (Cancel Order & Stock Restore):** Updated `OrderStatus` (removed `Paid`, added `IsValid`/`CanAdvance`), added `OrderItem.Product`, `OrderRepository.GetByIdForUserWithProductsAsync`/`CancelOrderAsync`, `OrderService.CancelAsync`, and `POST /api/Orders/{id}/cancel`. Verified in Swagger.
-   - **Step 4C (Admin Orders & Forward-Only Status):** Added `Order.User`, `UpdateOrderStatusDto`, `AdminOrderSummaryDto`, `AdminOrderDto`, `AsNoTracking()` on read queries, `OrderRepository.GetAllPageAsync`/`GetByIdForAdminAsync`/`SaveChangesAsync`, `OrderService` admin methods, and `AdminOrdersController` (`GET /api/admin/orders`, `GET /api/admin/orders/{id}`, `PUT /api/admin/orders/{id}/status`). Verified in Swagger.
-   - **Step 4D (Saved-Address Checkout):** Updated `CheckoutDto` (`ShippingAddress` optional, added `SaveAddress` bool) and `OrderService.CheckoutAsync` (profile-address fallback + atomic profile address update inside the checkout transaction). Verified in Swagger.
+4. **Phase 2 Planning (8–10 Dec 2026):** `PLAN.md` (Flutter Android app) and `IbnSina Pharma design system(4).html` (v4 visual reference) created and reviewed.
+5. **Backend Batch 1 (10–14 Dec 2026):** B1.1–B1.8 built and verified (`ImageUrl`, `wwwroot` static files, `StockStatus`, `ProductUpdateDto`, 409 concurrency, pagination, `Phone`/`Address` + `PUT /api/Auth/me`, UTC `Z` dates, Cart details `imageUrl`/`stock`/`isAvailable`/`itemCount`/`canCheckout`). B1.9 delivered 36-request Postman collection (run green by learner on 14 Dec) and `IbnSinaDemoData.sql` (deliberately not run yet).
+6. **Supervisor Code Review & Refinements (20 Dec 2026 — Section 18):** Clean JWT claims, `ValidationService`, Swagger auto-auth, `PUT /api/admin/products/{id}/stock`, `POST /api/Orders/{id}/cancel`, `AdminOrdersController`, Checkout `SaveAddress` + profile-address fallback.
+7. **Flutter F1, F2, F3a & Part A (20–21 Dec 2026):** Foundation, Onboarding/Auth/Session lifecycle, Home (pinned frosted search, banner, categories, 2-col grid, skeletons), Product Details (`Hero`, frosted chrome), Cart + `CartProvider`, floating Frosted Liquid Glass `AppBottomNav` with sliding pill & haptics, `PopScope` swipe-back to Home, redesigned `AppEmptyState` with quick-jump categories, custom adaptive app icon, and Android 12+ native splash (`#F3F3F3`). Verified on Samsung Galaxy S24 Ultra.
+8. **Backend Batch 2 (21 Dec 2026 — Section 19):** `IbnSinaBatch2.sql`, `PaymentMethods`/`PaymentStatuses`, `Order` payment/phone/`PaymentReference`/`RowVersion`, `IPaymentService`/`FakePaymentService`, `POST /api/Orders/{id}/pay`, refund on cancel, unpaid card shipping guard, COD auto-paid on `Delivered`, `Product.DiscountPrice` + `ProductPricing` + `CartDto.TotalSavings`. Verified in Swagger and pushed to GitHub (`origin/master`).
 
 ### Current status (important)
 
 | Item | Status |
 |---|---|
-| Solution with 4 projects (`Domain`, `Application`, `Infrastructure`, `IbnSina` API) | Built, 0 errors. Clean Architecture intact. |
-| Database (`(localdb)\MSSQLLocalDB`, `IbnSinaPharma`) | Schema up to date through `IbnSinaBatch1.sql`. Holds the original seed data (7 categories incl. Antibiotics, 18 active + 1 hidden product) — `IbnSinaDemoData.sql` deliberately postponed by learner. |
+| Solution with 4 projects (`Domain`, `Application`, `Infrastructure`, `IbnSina` API) | Built, 0 errors. Clean Architecture intact. Pushed to GitHub (`master`). |
+| Database (`(localdb)\MSSQLLocalDB`, `IbnSinaPharma`) | Schema up to date through `IbnSinaBatch2.sql`. Holds original seed data (`IbnSinaDemoData.sql` deliberately postponed). |
 | Auth & Users (JWT clean claims, rotating refresh tokens, `ValidationService`, profile `GET`/`PUT /api/Auth/me`, Admin role management) | **Done & verified.** |
-| Products & Categories (paged `GET`, `ImageUrl`, `StockStatus`, Admin-only writes, `PUT /api/admin/products/{id}/stock`) | **Done & verified.** |
-| Cart (scoped CRUD, `imageUrl`, `stock`, `isAvailable`, `itemCount`, `canCheckout`) | **Done & verified.** |
-| Orders (transactional checkout with `SaveAddress` & profile fallback, `RowVersion` stock safety, `POST /{id}/cancel` restoring stock, Admin list/detail with buyer info & forward-only status update) | **Done & verified.** |
+| Products & Categories (paged `GET`, `ImageUrl`, `StockStatus`, `DiscountPrice` + `ProductPricing`, Admin-only writes, `PUT /api/admin/products/{id}/stock`) | **Done & verified.** |
+| Cart (scoped CRUD, discounted `unitPrice`/`originalUnitPrice`/`discountPercent`, `totalSavings`, `imageUrl`, `stock`, `isAvailable`, `itemCount`, `canCheckout`) | **Done & verified.** |
+| Orders (transactional checkout with `SaveAddress`, `ContactPhone`, `PaymentMethod`, discounted price snapshot, `POST /{id}/pay`, `POST /{id}/cancel` with stock restore & refund, `Orders.RowVersion` 409 safety, Admin list/detail & forward-only status with COD auto-paid & unpaid-card guard) | **Done & verified.** |
 | Swagger Auto-Authorize (`swagger-auto-auth.js` + `EnablePersistAuthorization`) | **Done & verified.** |
-| Shared Postman collection (36 requests) & environment | **Imported and run green (14 Dec).** Next immediate task: add **multiple Postman environments** (Local HTTPS, Local HTTP/LAN, Production). |
-| Flutter Android App (F1–F5) | Planned (`PLAN(1).md`, design system v4 HTML). Ready to start **F1** after Postman environments. |
+| Flutter Android App (`ibnsina_app`, separate Git repo) | **F1, F2, F3a & Part A done & verified on S24 Ultra.** Ready for **F3b**. |
 
 **Next immediate tasks:**
-1. Set up **multiple Postman environments** (Local HTTPS, Local HTTP/LAN for Flutter phone testing, Production placeholder).
-2. Decide when to run `IbnSinaDemoData.sql` (with backup + conditional reseed fix from 17.11) and create demo accounts (`demo@ibnsina.com`, `admin@ibnsina.com`).
-3. Start **Flutter F1** (project creation, theme tokens, API client, token storage, ambient background, bounce scroll behavior).
+1. Build **Flutter Milestone F3b** (Checkout with Cash/Card, fake Card screen, Orders, Order Detail, Cancel, Order again, Profile edit, plus red discount badges/strikethrough prices on Product Cards, Product Details & Cart).
+2. Build **Backend Batch 3** (`POST /api/admin/orders/{id}/cancel`, `GET /api/admin/products`, show/hide toggle, `low-stock`, `summary`).
+3. Build **Flutter F4 (Admin)** and **F5 (Polish & Hosting)**.
 
 ---
 
 ## 3. Technology and environment facts
 
-- **IDE:** Visual Studio 2022 targeting **.NET 7** (kept for now per decision record in 14.13).
+- **IDE:** Visual Studio 2022 targeting **.NET 7**.
 - **NuGet packages:**
   - `Infrastructure`: `Microsoft.EntityFrameworkCore.SqlServer` 7.x, `BCrypt.Net-Next` (latest stable), `System.IdentityModel.Tokens.Jwt` **6.35.0**.
   - `IbnSina` (API): `Microsoft.AspNetCore.Authentication.JwtBearer` 7.x, `Swashbuckle.AspNetCore` 6.x.
@@ -112,8 +107,8 @@
 - **Database:** SQL Server LocalDB `(localdb)\MSSQLLocalDB`, database `IbnSinaPharma`.
 - **Static files (`wwwroot`):** `IbnSina/wwwroot/images/products/` for product photos and `IbnSina/wwwroot/swagger-auto-auth.js` for Swagger dev auto-auth. Served via `app.UseStaticFiles()`.
 - **Secrets:** `Jwt:Key` (32+ chars) stored in **.NET User Secrets** (`secrets.json`), never committed to GitHub. `appsettings.json` holds `"Key": "SET-THIS-IN-USER-SECRETS"`.
-- **Phase 2 stack (planned):** Flutter (Android, portrait, English UI), `dio`, `flutter_secure_storage`, `shared_preferences`, `provider`, `google_fonts` (bundle Nunito files), `intl`.
-- **Exact solution namespaces:** `Domain.Entities`, `Domain.Constants`, `Application.DTOs`, `Application.Interfaces`, `Application.Services`, `Application.Settings`, `Infrastructure.Auth`, `Infrastructure.Data`, `Infrastructure.Repositories`, `IbnSina.Controllers`, `IbnSina.Extensions`.
+- **Phase 2 stack (active):** Flutter (Android, portrait, English UI), `dio`, `flutter_secure_storage`, `shared_preferences`, `provider`, `google_fonts`, `intl`. Pragmatic MVVM with `Provider`.
+- **Exact solution namespaces:** `Domain.Entities`, `Domain.Constants`, `Application.DTOs`, `Application.Interfaces`, `Application.Services`, `Application.Settings`, `Infrastructure.Auth`, `Infrastructure.Data`, `Infrastructure.Payments`, `Infrastructure.Repositories`, `IbnSina.Controllers`, `IbnSina.Extensions`.
 
 ---
 
@@ -152,7 +147,7 @@ IbnSina (API)  ------>  Application  ------>  Domain
 
 ### 7.2 Current full code — Domain, Products & Categories
 
-*(All files below are synced to 20 December 2026.)*
+*(All files below are synced to 21 December 2026 — Batch 2.)*
 
 #### `Domain/Entities/Category.cs`
 ```csharp
@@ -179,9 +174,10 @@ public class Product
     public string Name { get; set; } = "";
     public string? Description { get; set; }
     public decimal Price { get; set; }
+    public decimal? DiscountPrice { get; set; }
     public int Stock { get; set; }
+    public bool IsActive { get; set; }
     public string? ImageUrl { get; set; }
-    public bool IsActive { get; set; } = true;
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 }
 ```
@@ -234,6 +230,8 @@ public record ProductListItemDto(
     int Id,
     string Name,
     decimal Price,
+    decimal? OriginalPrice,
+    int? DiscountPercent,
     int Stock,
     string Category,
     int CategoryId,
@@ -250,6 +248,8 @@ public record ProductDetailDto(
     string Name,
     string? Description,
     decimal Price,
+    decimal? OriginalPrice,
+    int? DiscountPercent,
     int Stock,
     string Category,
     int CategoryId,
@@ -273,6 +273,9 @@ public class ProductInputDto
 
     [Range(0.01, 1000000)]
     public decimal Price { get; set; }
+
+    [Range(0.01, 1000000)]
+    public decimal? DiscountPrice { get; set; }
 
     [Range(0, int.MaxValue)]
     public int Stock { get; set; }
@@ -301,6 +304,9 @@ public class ProductUpdateDto
 
     [Range(0.01, 1000000)]
     public decimal Price { get; set; }
+
+    [Range(0.01, 1000000)]
+    public decimal? DiscountPrice { get; set; }
 
     [Range(1, int.MaxValue)]
     public int CategoryId { get; set; }
@@ -390,7 +396,6 @@ namespace Application.Services;
 
 public class ValidationService
 {
-    // Compiled once and reused for every request (better performance)
     private static readonly Regex PasswordRegex = new(
         @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,100}$",
         RegexOptions.Compiled);
@@ -406,7 +411,6 @@ public class ValidationService
                 "Password must be 8-100 characters and include an uppercase letter, a lowercase letter, a number, and a special character.");
     }
 
-    // Empty becomes null. Spaces and dashes are removed. Must be 8 to 15 digits, with an optional leading +.
     public string? CleanPhone(string? phone)
     {
         if (string.IsNullOrWhiteSpace(phone))
@@ -420,7 +424,6 @@ public class ValidationService
         return cleaned;
     }
 
-    // Empty becomes null. Otherwise it must be a path (/images/...) or a web address.
     public string? CleanImageUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url))
@@ -436,6 +439,48 @@ public class ValidationService
             throw new ArgumentException("Image URL must start with / or http.");
 
         return cleaned;
+    }
+}
+```
+
+#### `Application/Services/ProductPricing.cs`
+```csharp
+namespace Application.Services;
+
+public static class ProductPricing
+{
+    public static decimal GetEffectivePrice(decimal price, decimal? discountPrice)
+    {
+        return discountPrice ?? price;
+    }
+
+    public static decimal? GetOriginalPrice(decimal price, decimal? discountPrice)
+    {
+        return discountPrice.HasValue ? price : null;
+    }
+
+    public static int? GetDiscountPercent(decimal price, decimal? discountPrice)
+    {
+        if (!discountPrice.HasValue || price <= 0)
+            return null;
+
+        int percent = (int)Math.Round(
+            ((price - discountPrice.Value) / price) * 100m,
+            MidpointRounding.AwayFromZero);
+
+        return percent > 0 ? percent : null;
+    }
+
+    public static void ValidateDiscount(decimal price, decimal? discountPrice)
+    {
+        if (!discountPrice.HasValue)
+            return;
+
+        if (discountPrice.Value <= 0)
+            throw new ArgumentException("Discount price must be greater than 0.");
+
+        if (discountPrice.Value >= price)
+            throw new ArgumentException("Discount price must be less than the regular price.");
     }
 }
 ```
@@ -472,7 +517,7 @@ public class ProductService
     public async Task<PagedResult<ProductListItemDto>> GetAllAsync(string? search, int? categoryId, int page, int pageSize)
     {
         page = Math.Max(page, 1);
-        pageSize = Math.Clamp(pageSize, 1, 50);   // nobody can ask for 100000 rows
+        pageSize = Math.Clamp(pageSize, 1, 50);
 
         PagedResult<Product> result = await _productRepository.GetActivePageAsync(search, categoryId, page, pageSize);
 
@@ -491,6 +536,7 @@ public class ProductService
 
     public async Task<ProductDetailDto> CreateAsync(ProductInputDto input)
     {
+        ProductPricing.ValidateDiscount(input.Price, input.DiscountPrice);
         Category category = await GetCategoryOrThrowAsync(input.CategoryId);
 
         Product product = new Product
@@ -498,6 +544,7 @@ public class ProductService
             Name = input.Name.Trim(),
             Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim(),
             Price = input.Price,
+            DiscountPrice = input.DiscountPrice,
             Stock = input.Stock,
             ImageUrl = _validationService.CleanImageUrl(input.ImageUrl),
             CategoryId = category.Id,
@@ -511,6 +558,8 @@ public class ProductService
 
     public async Task<ProductDetailDto?> UpdateAsync(int id, ProductUpdateDto input)
     {
+        ProductPricing.ValidateDiscount(input.Price, input.DiscountPrice);
+
         Product? product = await _productRepository.GetActiveByIdAsync(id);
         if (product == null)
             return null;
@@ -520,6 +569,7 @@ public class ProductService
         product.Name = input.Name.Trim();
         product.Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim();
         product.Price = input.Price;
+        product.DiscountPrice = input.DiscountPrice;
         product.ImageUrl = _validationService.CleanImageUrl(input.ImageUrl);
         product.CategoryId = category.Id;
         product.Category = category;
@@ -549,7 +599,7 @@ public class ProductService
         if (product == null)
             return false;
 
-        product.IsActive = false;   // soft delete: hide it, keep the row
+        product.IsActive = false;
         await _productRepository.SaveChangesAsync();
         return true;
     }
@@ -568,7 +618,9 @@ public class ProductService
         return new ProductListItemDto(
             product.Id,
             product.Name,
-            product.Price,
+            ProductPricing.GetEffectivePrice(product.Price, product.DiscountPrice),
+            ProductPricing.GetOriginalPrice(product.Price, product.DiscountPrice),
+            ProductPricing.GetDiscountPercent(product.Price, product.DiscountPrice),
             product.Stock,
             product.Category?.Name ?? "",
             product.CategoryId,
@@ -582,7 +634,9 @@ public class ProductService
             product.Id,
             product.Name,
             product.Description,
-            product.Price,
+            ProductPricing.GetEffectivePrice(product.Price, product.DiscountPrice),
+            ProductPricing.GetOriginalPrice(product.Price, product.DiscountPrice),
+            ProductPricing.GetDiscountPercent(product.Price, product.DiscountPrice),
             product.Stock,
             product.Category?.Name ?? "",
             product.CategoryId,
@@ -702,7 +756,7 @@ public class ProductRepository : IProductRepository
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            string term = search.Trim();   // a phone keyboard often adds a trailing space
+            string term = search.Trim();
             query = query.Where(p => p.Name.Contains(term)
                 || (p.Description != null && p.Description.Contains(term)));
         }
@@ -712,11 +766,11 @@ public class ProductRepository : IProductRepository
             query = query.Where(p => p.CategoryId == categoryId.Value);
         }
 
-        int total = await query.CountAsync();   // how many match, before slicing
+        int total = await query.CountAsync();
 
         List<Product> items = await query
             .OrderBy(p => p.Name)
-            .ThenBy(p => p.Id)                   // tie-breaker so pages never repeat or skip items
+            .ThenBy(p => p.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
@@ -1098,13 +1152,12 @@ public class CategoriesController : ControllerBase
 
 ## 8. Roadmap and suggested future additions
 
-Active roadmap follows `PLAN(1).md`:
-- **B1 + Supervisor Refinements:** **DONE** (Batch 1 + clean JWT claims, `ValidationService`, Swagger auto-auth, `PUT /api/admin/products/{id}/stock`, `POST /api/Orders/{id}/cancel`, `GET/PUT /api/admin/orders`, Checkout `SaveAddress` + profile fallback).
-- **Postman Environments:** Next (Local HTTPS, Local HTTP/LAN for phone testing, Production placeholder).
-- **F1 → F2 → F3a:** Flutter foundation, Onboarding/Auth, Home/Product/Cart.
-- **B2:** Payment fields (`PaymentMethod`, `PaymentStatus`, `ContactPhone`, `Orders.RowVersion`), fake payment endpoint (`POST /api/Orders/{id}/pay`), refund on cancel of paid card order.
-- **F3b:** Checkout, fake card screen, Orders, Cancel, Order again, Profile edit.
-- **B3 (remaining):** `GET /api/admin/products` (with hidden), show/hide toggle, `GET /api/admin/products/low-stock`, `GET /api/admin/summary`.
+Active roadmap follows `docs/PLAN.md`:
+- **B1 + Supervisor Refinements:** **DONE**
+- **Flutter F1 → F2 → F3a (+ Part A):** **DONE**
+- **B2 (Payments, Discounts, `RowVersion`):** **DONE**
+- **F3b (Next):** Checkout, fake Card screen, Orders, Cancel, Order again, Profile edit, plus red discount badges/strikethrough prices on Product Cards, Product Details & Cart (`You save EGP XX.XX`).
+- **B3 (remaining):** `POST /api/admin/orders/{id}/cancel`, `GET /api/admin/products` (with hidden), show/hide toggle, `GET /api/admin/products/low-stock`, `GET /api/admin/summary`.
 - **F4 → F5:** Admin screens + polish/hosting.
 
 ---
@@ -1115,9 +1168,9 @@ Active roadmap follows `PLAN(1).md`:
 - **API refuses to start (`Jwt:Key is missing...`):** Set `{ "Jwt:Key": "<32+ chars>" }` in User Secrets.
 - **`401` after changing a user's role in SQL:** The role is inside the JWT. Log in again to get a fresh token.
 - **`400` on register password:** `ValidationService` requires 8–100 chars with at least 1 uppercase, 1 lowercase, 1 digit, and 1 special character (e.g. `Passw0rd!`).
-- **Phone cannot reach local API:** Use the plain `http` launch profile (`UseHttpsRedirection()` is disabled in Development) and allow the port in Windows Firewall.
+- **Phone cannot reach local API:** Re-run `adb reverse tcp:5055 tcp:5055` (USB wiggles drop port forwarding). Use the plain `http` launch profile (`UseHttpsRedirection()` is disabled in Development).
 - **Swagger auto-auth not firing:** Hard-refresh Swagger (**Ctrl + Shift + R**) so the browser loads `/swagger-auto-auth.js`.
-- **`DBCC CHECKIDENT (..., RESEED, 0)` on an empty table:** Gives Id `0` on the first insert. Use the conditional reseed in Section 17.11 before running `IbnSinaDemoData.sql`.
+- **`DBCC CHECKIDENT (..., RESEED, 0)` on an empty table:** Gives Id `0` on the first insert. Use conditional reseed before running `IbnSinaDemoData.sql`.
 
 ---
 
@@ -1126,23 +1179,23 @@ Active roadmap follows `PLAN(1).md`:
 - Follow Section 1 (simple, step-by-step, complete file contents, explain *why*, state when unverified).
 - Preserve exact project/namespace/class names. Keep Clean Architecture boundaries (`Domain` → nothing; `Application` → `Domain`; `Infrastructure` → `Application`; `IbnSina` → `Application`, `Infrastructure`, `Domain`).
 - Keep `.NET 7` / EF Core `7.x` / `System.IdentityModel.Tokens.Jwt` `6.35.0` unless the learner asks to upgrade.
-- Never commit secrets (`secrets.json`), never return `PasswordHash` or `RefreshTokenHash`, never trust `userId` from request bodies (always `User.GetUserId()`).
+- Never commit secrets (`secrets.json`), never return `PasswordHash` or `RefreshTokenHash`, never store/log card numbers, never trust `userId` from request bodies (always `User.GetUserId()`).
 - Orders and cancellations must be atomic transactions; other users' orders/cart lines always return `404` (never `403`).
-- `PLAN(1).md` is the owner's source of truth for Flutter; propose changes explicitly rather than altering contracts silently.
+- `docs/PLAN.md` is the owner's source of truth for Flutter; propose changes explicitly rather than altering contracts silently.
 
 ---
 
 ## 11. Glossary
 
-Standard terms established across Sessions 9–12 and Phase 2: REST, DTO, Entity, Repository, Service, Controller, DI (`AddScoped`/`AddSingleton`), EF Core (`DbContext`, `AsNoTracking`, Value Converters), Soft Delete, JWT (`sub`, `email`, `name`, `role`, `jti`), Refresh Token Rotation, BCrypt, User Secrets, Transaction, Optimistic Concurrency (`RowVersion` → `409`), IDOR (`404`), `PagedResult`, `StockStatus`, `wwwroot` static files, CHECK constraints.
+Standard terms established across Sessions 9–12 and Phase 2: REST, DTO, Entity, Repository, Service, Controller, DI (`AddScoped`/`AddSingleton`), EF Core (`DbContext`, `AsNoTracking`, Value Converters), Soft Delete, JWT (`sub`, `email`, `name`, `role`, `jti`), Refresh Token Rotation, BCrypt, User Secrets, Transaction, Optimistic Concurrency (`RowVersion` → `409`), IDOR (`404`), `PagedResult`, `StockStatus`, `wwwroot` static files, CHECK constraints, `IPaymentService`, `ProductPricing`.
 
 ---
 
 ## 12. Reference material created during the chat
 
-- `IbnSinaDatabase.sql`, `IbnSinaUsersAndCart.sql`, `IbnSinaOrders.sql`, `IbnSinaBatch1.sql`, `IbnSinaDemoData.sql` (not yet run).
+- `IbnSinaDatabase.sql`, `IbnSinaUsersAndCart.sql`, `IbnSinaOrders.sql`, `IbnSinaBatch1.sql`, `IbnSinaBatch2.sql`, `IbnSinaDemoData.sql` (not yet run).
 - `IbnSina.postman_collection.json` (36 requests) & `IbnSina.postman_environment.json`.
-- `PLAN(1).md` & `IbnSina Pharma design system(4).html` (v4).
+- `docs/PLAN.md` & `docs/design_system.html` (v4).
 
 ---
 
@@ -1156,7 +1209,7 @@ Database `IbnSinaPharma` on `(localdb)\MSSQLLocalDB`. Tables: `Categories`, `Pro
 
 ### 14.1 Current full code — Auth, Users, Cart, Infrastructure & API Wiring
 
-*(All files below are synced to 20 December 2026.)*
+*(All files below are synced to 21 December 2026 — Batch 2.)*
 
 #### `Domain/Constants/Roles.cs`
 ```csharp
@@ -1353,6 +1406,8 @@ public record CartItemDto(
     int ProductId,
     string ProductName,
     decimal UnitPrice,
+    decimal? OriginalUnitPrice,
+    int? DiscountPercent,
     int Quantity,
     decimal LineTotal,
     string? ImageUrl,
@@ -1364,7 +1419,12 @@ public record CartItemDto(
 ```csharp
 namespace Application.DTOs;
 
-public record CartDto(List<CartItemDto> Items, decimal TotalAmount, int ItemCount, bool CanCheckout);
+public record CartDto(
+    List<CartItemDto> Items,
+    decimal TotalAmount,
+    decimal TotalSavings,
+    int ItemCount,
+    bool CanCheckout);
 ```
 
 #### `Application/Interfaces/IUserRepository.cs`
@@ -1619,10 +1679,13 @@ public class CartService
         List<CartItemDto> lines = items.Select(ToItemDto).ToList();
 
         decimal total = lines.Where(l => l.IsAvailable).Sum(l => l.LineTotal);
+        decimal totalSavings = lines
+            .Where(l => l.IsAvailable && l.OriginalUnitPrice.HasValue)
+            .Sum(l => (l.OriginalUnitPrice!.Value - l.UnitPrice) * l.Quantity);
         int itemCount = lines.Sum(l => l.Quantity);
         bool canCheckout = lines.Count > 0 && lines.All(l => l.IsAvailable && l.Quantity <= l.Stock);
 
-        return new CartDto(lines, total, itemCount, canCheckout);
+        return new CartDto(lines, total, totalSavings, itemCount, canCheckout);
     }
 
     public async Task<CartItemDto?> AddAsync(int userId, AddToCartDto input)
@@ -1696,14 +1759,17 @@ public class CartService
     {
         Product product = item.Product!;
         bool isAvailable = product.IsActive && product.Stock > 0;
+        decimal unitPrice = ProductPricing.GetEffectivePrice(product.Price, product.DiscountPrice);
 
         return new CartItemDto(
             item.Id,
             item.ProductId,
             product.Name,
-            product.Price,
+            unitPrice,
+            ProductPricing.GetOriginalPrice(product.Price, product.DiscountPrice),
+            ProductPricing.GetDiscountPercent(product.Price, product.DiscountPrice),
             item.Quantity,
-            product.Price * item.Quantity,
+            unitPrice * item.Quantity,
             product.ImageUrl,
             product.Stock,
             isAvailable);
@@ -1817,7 +1883,6 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Infrastructure.Data;
 
-// Dates are saved as they are. When read back, they are marked as UTC.
 public class UtcDateTimeConverter : ValueConverter<DateTime, DateTime>
 {
     public UtcDateTimeConverter()
@@ -1866,9 +1931,12 @@ public class AppDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Product>().Property(p => p.Price).HasPrecision(10, 2);
+        modelBuilder.Entity<Product>().Property(p => p.DiscountPrice).HasPrecision(10, 2);
         modelBuilder.Entity<Product>().Property(p => p.RowVersion).IsRowVersion();
 
         modelBuilder.Entity<Order>().Property(o => o.TotalAmount).HasPrecision(10, 2);
+        modelBuilder.Entity<Order>().Property(o => o.RowVersion).IsRowVersion();
+
         modelBuilder.Entity<OrderItem>().Property(i => i.UnitPrice).HasPrecision(10, 2);
         modelBuilder.Entity<OrderItem>().Property(i => i.Subtotal).HasPrecision(10, 2);
     }
@@ -2010,7 +2078,6 @@ public static class ClaimsPrincipalExtensions
 {
     public static int GetUserId(this ClaimsPrincipal user)
     {
-        // Read the standard "sub" claim (fallback to NameIdentifier just in case)
         string? value = user.FindFirstValue("sub")
             ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
 
@@ -2294,7 +2361,6 @@ public class CartController : ControllerBase
         try {
             const url = (typeof args[0] === "string" ? args[0] : args[0]?.url || "").toLowerCase();
 
-            // Automatically apply the JWT after Login, Register, or Refresh succeeds
             if (
                 response.ok &&
                 (url.includes("/api/auth/login") ||
@@ -2308,13 +2374,11 @@ public class CartController : ControllerBase
                 }
             }
 
-            // Automatically clear the token after Logout succeeds
             if (response.ok && url.includes("/api/auth/logout") && window.ui) {
                 window.ui.authActions.logout(["Bearer"]);
                 console.log("[Swagger Auto-Auth] Bearer token cleared.");
             }
         } catch (err) {
-            // Never break normal Swagger requests if something unexpected happens
             console.warn("[Swagger Auto-Auth] Skipped:", err);
         }
 
@@ -2357,6 +2421,7 @@ using Application.Services;
 using Application.Settings;
 using Infrastructure.Auth;
 using Infrastructure.Data;
+using Infrastructure.Payments;
 using Infrastructure.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
@@ -2369,7 +2434,6 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
-// Swagger with an "Authorize" button for the JWT
 builder.Services.AddSwaggerGen(options =>
 {
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -2398,18 +2462,15 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-// Database connection
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// JWT settings (stop early with a clear message if the key is missing)
 JwtSettings jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>() ?? new JwtSettings();
 if (string.IsNullOrWhiteSpace(jwtSettings.Key) || jwtSettings.Key.Length < 32)
     throw new InvalidOperationException("Jwt:Key is missing or shorter than 32 characters. Set it with User Secrets.");
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 
-// Tell ASP.NET Core which class to give when someone asks for an interface
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
@@ -2417,8 +2478,8 @@ builder.Services.AddScoped<ICartRepository, CartRepository>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
 builder.Services.AddScoped<ITokenService, JwtTokenService>();
+builder.Services.AddScoped<IPaymentService, FakePaymentService>();
 
-// Low-stock threshold used for the stockStatus label (see appsettings.json)
 builder.Services.AddSingleton(new InventorySettings
 {
     LowStockThreshold = builder.Configuration.GetValue<int>("Inventory:LowStockThreshold", 20)
@@ -2432,12 +2493,11 @@ builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<CartService>();
 builder.Services.AddScoped<OrderService>();
 
-// Login check: how the API validates the token it receives
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.MapInboundClaims = false;   // keep clean claim names like "sub" and "role"
+        options.MapInboundClaims = false;
 
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -2458,7 +2518,6 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
-// Catches any error we did not handle ourselves and returns a clean 500
 app.UseExceptionHandler(errorApp =>
 {
     errorApp.Run(async context =>
@@ -2483,12 +2542,12 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
-    app.UseHttpsRedirection();   // only outside Development, so a phone can use the plain http address
+    app.UseHttpsRedirection();
 }
 
-app.UseStaticFiles();      // serves wwwroot (product images + swagger-auto-auth.js)
-app.UseAuthentication();   // who are you?   (reads the token)
-app.UseAuthorization();    // what may you do? ([Authorize] checks)
+app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
@@ -2496,11 +2555,11 @@ app.Run();
 
 ---
 
-## 15. Session 4 (course "Session 12"): Orders, Transactions, Cancel & Admin Orders
+## 15. Session 4 (course "Session 12"): Orders, Payments, Transactions, Cancel & Admin Orders
 
-### 15.1 Current full code — Orders (Customer + Admin)
+### 15.1 Current full code — Orders & Payments (Customer + Admin)
 
-*(All files below are synced to 20 December 2026.)*
+*(All files below are synced to 21 December 2026 — Batch 2.)*
 
 #### `Domain/Constants/OrderStatus.cs`
 ```csharp
@@ -2521,11 +2580,45 @@ public static class OrderStatus
             || status == Cancelled;
     }
 
-    // Forward-only workflow for admins: Pending -> Shipped -> Delivered
     public static bool CanAdvance(string currentStatus, string nextStatus)
     {
         return (currentStatus == Pending && nextStatus == Shipped)
             || (currentStatus == Shipped && nextStatus == Delivered);
+    }
+}
+```
+
+#### `Domain/Constants/PaymentMethods.cs`
+```csharp
+namespace Domain.Constants;
+
+public static class PaymentMethods
+{
+    public const string CashOnDelivery = "CashOnDelivery";
+    public const string Card = "Card";
+
+    public static bool IsValid(string method)
+    {
+        return method == CashOnDelivery || method == Card;
+    }
+}
+```
+
+#### `Domain/Constants/PaymentStatuses.cs`
+```csharp
+namespace Domain.Constants;
+
+public static class PaymentStatuses
+{
+    public const string Unpaid = "Unpaid";
+    public const string Paid = "Paid";
+    public const string Refunded = "Refunded";
+
+    public static bool IsValid(string status)
+    {
+        return status == Unpaid
+            || status == Paid
+            || status == Refunded;
     }
 }
 ```
@@ -2546,6 +2639,11 @@ public class Order
     public string Status { get; set; } = OrderStatus.Pending;
     public decimal TotalAmount { get; set; }
     public string ShippingAddress { get; set; } = "";
+    public string? ContactPhone { get; set; }
+    public string PaymentMethod { get; set; } = PaymentMethods.CashOnDelivery;
+    public string PaymentStatus { get; set; } = PaymentStatuses.Unpaid;
+    public string? PaymentReference { get; set; }
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
     public List<OrderItem> Items { get; set; } = new();
 }
 ```
@@ -2570,6 +2668,7 @@ public class OrderItem
 #### `Application/DTOs/CheckoutDto.cs`
 ```csharp
 using System.ComponentModel.DataAnnotations;
+using Domain.Constants;
 
 namespace Application.DTOs;
 
@@ -2579,6 +2678,34 @@ public class CheckoutDto
     public string? ShippingAddress { get; set; }
 
     public bool SaveAddress { get; set; }
+
+    [StringLength(30)]
+    public string? ContactPhone { get; set; }
+
+    [StringLength(20)]
+    public string PaymentMethod { get; set; } = PaymentMethods.CashOnDelivery;
+}
+```
+
+#### `Application/DTOs/PayOrderDto.cs`
+```csharp
+using System.ComponentModel.DataAnnotations;
+
+namespace Application.DTOs;
+
+public class PayOrderDto
+{
+    [Required, StringLength(100)]
+    public string CardHolderName { get; set; } = "";
+
+    [Required, StringLength(25)]
+    public string CardNumber { get; set; } = "";
+
+    [Required, StringLength(7)]
+    public string Expiry { get; set; } = "";
+
+    [Required, StringLength(4, MinimumLength = 3)]
+    public string Cvv { get; set; } = "";
 }
 ```
 
@@ -2602,6 +2729,10 @@ public record OrderDto(
     string Status,
     decimal TotalAmount,
     string ShippingAddress,
+    string? ContactPhone,
+    string PaymentMethod,
+    string PaymentStatus,
+    string? PaymentReference,
     List<OrderItemDto> Items)
 {
     public static OrderDto From(Order order)
@@ -2617,6 +2748,10 @@ public record OrderDto(
             order.Status,
             order.TotalAmount,
             order.ShippingAddress,
+            order.ContactPhone,
+            order.PaymentMethod,
+            order.PaymentStatus,
+            order.PaymentReference,
             items);
     }
 }
@@ -2628,7 +2763,15 @@ using Domain.Entities;
 
 namespace Application.DTOs;
 
-public record OrderSummaryDto(int Id, string OrderNumber, DateTime OrderDate, string Status, decimal TotalAmount, int ItemCount)
+public record OrderSummaryDto(
+    int Id,
+    string OrderNumber,
+    DateTime OrderDate,
+    string Status,
+    decimal TotalAmount,
+    int ItemCount,
+    string PaymentMethod,
+    string PaymentStatus)
 {
     public static OrderSummaryDto From(Order order)
     {
@@ -2638,7 +2781,9 @@ public record OrderSummaryDto(int Id, string OrderNumber, DateTime OrderDate, st
             order.OrderDate,
             order.Status,
             order.TotalAmount,
-            order.Items.Count);
+            order.Items.Count,
+            order.PaymentMethod,
+            order.PaymentStatus);
     }
 }
 ```
@@ -2669,6 +2814,8 @@ public record AdminOrderSummaryDto(
     string Status,
     decimal TotalAmount,
     int ItemCount,
+    string PaymentMethod,
+    string PaymentStatus,
     string CustomerName,
     string CustomerEmail,
     string? CustomerPhone)
@@ -2682,6 +2829,8 @@ public record AdminOrderSummaryDto(
             order.Status,
             order.TotalAmount,
             order.Items.Count,
+            order.PaymentMethod,
+            order.PaymentStatus,
             order.User?.FullName ?? "",
             order.User?.Email ?? "",
             order.User?.Phone);
@@ -2702,6 +2851,10 @@ public record AdminOrderDto(
     string Status,
     decimal TotalAmount,
     string ShippingAddress,
+    string? ContactPhone,
+    string PaymentMethod,
+    string PaymentStatus,
+    string? PaymentReference,
     string CustomerName,
     string CustomerEmail,
     string? CustomerPhone,
@@ -2720,11 +2873,30 @@ public record AdminOrderDto(
             order.Status,
             order.TotalAmount,
             order.ShippingAddress,
+            order.ContactPhone,
+            order.PaymentMethod,
+            order.PaymentStatus,
+            order.PaymentReference,
             order.User?.FullName ?? "",
             order.User?.Email ?? "",
             order.User?.Phone,
             items);
     }
+}
+```
+
+#### `Application/Interfaces/IPaymentService.cs`
+```csharp
+using Application.DTOs;
+
+namespace Application.Interfaces;
+
+public record PaymentResult(bool Succeeded, string? Reference, string? ErrorMessage);
+
+public interface IPaymentService
+{
+    Task<PaymentResult> ChargeAsync(decimal amount, PayOrderDto card);
+    Task<PaymentResult> RefundAsync(string? paymentReference, decimal amount);
 }
 ```
 
@@ -2739,12 +2911,79 @@ public interface IOrderRepository
 {
     Task<List<Order>> GetByUserAsync(int userId);
     Task<Order?> GetByIdForUserAsync(int id, int userId);
+    Task<Order?> GetByIdForUserTrackedAsync(int id, int userId);
     Task<Order?> GetByIdForUserWithProductsAsync(int id, int userId);
     Task<PagedResult<Order>> GetAllPageAsync(string? status, int page, int pageSize);
     Task<Order?> GetByIdForAdminAsync(int id);
     Task PlaceOrderAsync(Order order, List<CartItem> cartLines);
     Task CancelOrderAsync(Order order);
     Task SaveChangesAsync();
+}
+```
+
+#### `Infrastructure/Payments/FakePaymentService.cs`
+```csharp
+using Application.DTOs;
+using Application.Interfaces;
+
+namespace Infrastructure.Payments;
+
+public class FakePaymentService : IPaymentService
+{
+    public Task<PaymentResult> ChargeAsync(decimal amount, PayOrderDto card)
+    {
+        if (amount <= 0)
+            return Task.FromResult(new PaymentResult(false, null, "Order amount must be greater than zero."));
+
+        if (string.IsNullOrWhiteSpace(card.CardHolderName))
+            return Task.FromResult(new PaymentResult(false, null, "Enter the name on the card."));
+
+        string digits = new string(card.CardNumber.Where(c => c != ' ' && c != '-').ToArray());
+        if (digits.Length < 13 || digits.Length > 19 || !digits.All(char.IsDigit))
+            return Task.FromResult(new PaymentResult(false, null, "Enter a valid card number (13 to 19 digits)."));
+
+        if (!IsExpiryValid(card.Expiry))
+            return Task.FromResult(new PaymentResult(false, null, "Enter a valid, unexpired date in MM/YY format."));
+
+        string cvv = card.Cvv.Trim();
+        if ((cvv.Length != 3 && cvv.Length != 4) || !cvv.All(char.IsDigit))
+            return Task.FromResult(new PaymentResult(false, null, "Enter a valid 3 or 4 digit CVV."));
+
+        if (digits.EndsWith("0000"))
+            return Task.FromResult(new PaymentResult(false, null, "Card was declined. Please try another card."));
+
+        string code = Guid.NewGuid().ToString("N").Substring(0, 8).ToUpperInvariant();
+        string reference = $"FAKE-{code}";
+
+        return Task.FromResult(new PaymentResult(true, reference, null));
+    }
+
+    public Task<PaymentResult> RefundAsync(string? paymentReference, decimal amount)
+    {
+        return Task.FromResult(new PaymentResult(true, paymentReference, null));
+    }
+
+    private static bool IsExpiryValid(string expiry)
+    {
+        string[] parts = expiry.Replace(" ", "").Split('/');
+        if (parts.Length != 2)
+            return false;
+
+        if (!int.TryParse(parts[0], out int month) || month < 1 || month > 12)
+            return false;
+
+        if (parts[1].Length != 2 && parts[1].Length != 4)
+            return false;
+
+        if (!int.TryParse(parts[1], out int year))
+            return false;
+
+        if (parts[1].Length == 2)
+            year += 2000;
+
+        DateTime now = DateTime.UtcNow;
+        return year > now.Year || (year == now.Year && month >= now.Month);
+    }
 }
 ```
 
@@ -2762,29 +3001,41 @@ public class OrderService
     private readonly IOrderRepository _orderRepository;
     private readonly ICartRepository _cartRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ValidationService _validationService;
+    private readonly IPaymentService _paymentService;
 
     public OrderService(
         IOrderRepository orderRepository,
         ICartRepository cartRepository,
-        IUserRepository userRepository)
+        IUserRepository userRepository,
+        ValidationService validationService,
+        IPaymentService paymentService)
     {
         _orderRepository = orderRepository;
         _cartRepository = cartRepository;
         _userRepository = userRepository;
+        _validationService = validationService;
+        _paymentService = paymentService;
     }
 
     public async Task<OrderDto> CheckoutAsync(int userId, CheckoutDto input)
     {
-        // 1) Load the cart with product details
         List<CartItem> cartLines = await _cartRepository.GetByUserAsync(userId);
 
-        // 2) Empty cart -> 400
         if (cartLines.Count == 0)
             throw new ArgumentException("Your cart is empty.");
 
-        // 3) Resolve shipping address (fall back to the saved profile address if left blank)
+        string paymentMethod = string.IsNullOrWhiteSpace(input.PaymentMethod)
+            ? PaymentMethods.CashOnDelivery
+            : input.PaymentMethod.Trim();
+
+        if (!PaymentMethods.IsValid(paymentMethod))
+            throw new ArgumentException("Payment method must be CashOnDelivery or Card.");
+
         User? user = null;
-        if (string.IsNullOrWhiteSpace(input.ShippingAddress) || input.SaveAddress)
+        if (string.IsNullOrWhiteSpace(input.ShippingAddress)
+            || string.IsNullOrWhiteSpace(input.ContactPhone)
+            || input.SaveAddress)
         {
             user = await _userRepository.GetByIdAsync(userId);
         }
@@ -2799,7 +3050,10 @@ public class OrderService
         if (shippingAddress.Length < 5 || shippingAddress.Length > 300)
             throw new ArgumentException("Shipping address must be between 5 and 300 characters.");
 
-        // 4) Check every line BEFORE changing anything
+        string? contactPhone = string.IsNullOrWhiteSpace(input.ContactPhone)
+            ? user?.Phone
+            : _validationService.CleanPhone(input.ContactPhone);
+
         foreach (CartItem line in cartLines)
         {
             Product product = line.Product!;
@@ -2811,43 +3065,71 @@ public class OrderService
                 throw new ArgumentException($"Only {product.Stock} in stock for {product.Name}.");
         }
 
-        // 5) Build the order and its items (name and price are copied = snapshot)
         Order order = new Order
         {
             OrderNumber = CreateOrderNumber(),
             UserId = userId,
             ShippingAddress = shippingAddress,
-            Status = OrderStatus.Pending
+            ContactPhone = contactPhone,
+            Status = OrderStatus.Pending,
+            PaymentMethod = paymentMethod,
+            PaymentStatus = PaymentStatuses.Unpaid
         };
 
         foreach (CartItem line in cartLines)
         {
             Product product = line.Product!;
+            decimal unitPrice = ProductPricing.GetEffectivePrice(product.Price, product.DiscountPrice);
 
             order.Items.Add(new OrderItem
             {
                 ProductId = product.Id,
                 ProductName = product.Name,
-                UnitPrice = product.Price,
+                UnitPrice = unitPrice,
                 Quantity = line.Quantity,
-                Subtotal = product.Price * line.Quantity
+                Subtotal = unitPrice * line.Quantity
             });
 
-            // 6) Decrease stock (saved together with the order, in one transaction)
             product.Stock -= line.Quantity;
         }
 
         order.TotalAmount = order.Items.Sum(i => i.Subtotal);
 
-        // Optionally save this address to the user's profile in the same transaction
         if (input.SaveAddress && user != null)
         {
             user.Address = shippingAddress;
         }
 
-        // 7) Transaction: save order + items + new stock + optional saved address, clear cart, commit
         await _orderRepository.PlaceOrderAsync(order, cartLines);
+        return OrderDto.From(order);
+    }
 
+    public async Task<OrderDto?> PayAsync(int userId, int orderId, PayOrderDto input)
+    {
+        Order? order = await _orderRepository.GetByIdForUserTrackedAsync(orderId, userId);
+        if (order == null)
+            return null;
+
+        if (order.Status == OrderStatus.Cancelled)
+            throw new InvalidOperationException("Cancelled orders cannot be paid.");
+
+        if (order.PaymentMethod != PaymentMethods.Card)
+            throw new InvalidOperationException("Only card orders can be paid by card.");
+
+        if (order.PaymentStatus == PaymentStatuses.Paid)
+            throw new InvalidOperationException("This order has already been paid.");
+
+        if (order.PaymentStatus == PaymentStatuses.Refunded)
+            throw new InvalidOperationException("Refunded orders cannot be paid.");
+
+        PaymentResult result = await _paymentService.ChargeAsync(order.TotalAmount, input);
+        if (!result.Succeeded)
+            throw new ArgumentException(result.ErrorMessage ?? "Payment failed. Please try again.");
+
+        order.PaymentStatus = PaymentStatuses.Paid;
+        order.PaymentReference = result.Reference;
+
+        await _orderRepository.SaveChangesAsync();
         return OrderDto.From(order);
     }
 
@@ -2884,6 +3166,15 @@ public class OrderService
         {
             if (item.Product != null)
                 item.Product.Stock += item.Quantity;
+        }
+
+        if (order.PaymentStatus == PaymentStatuses.Paid)
+        {
+            PaymentResult refund = await _paymentService.RefundAsync(order.PaymentReference, order.TotalAmount);
+            if (!refund.Succeeded)
+                throw new InvalidOperationException(refund.ErrorMessage ?? "Refund could not be processed. Please try again.");
+
+            order.PaymentStatus = PaymentStatuses.Refunded;
         }
 
         await _orderRepository.CancelOrderAsync(order);
@@ -2933,8 +3224,21 @@ public class OrderService
         if (!OrderStatus.CanAdvance(order.Status, nextStatus))
             throw new InvalidOperationException($"Cannot change order status from {order.Status} to {nextStatus}.");
 
+        if (nextStatus == OrderStatus.Shipped
+            && order.PaymentMethod == PaymentMethods.Card
+            && order.PaymentStatus != PaymentStatuses.Paid)
+        {
+            throw new InvalidOperationException("Cannot ship a card order until payment is completed.");
+        }
+
         order.Status = nextStatus;
-        // Later (Batch 2): when a CashOnDelivery order becomes Delivered, also mark PaymentStatus = Paid.
+
+        if (nextStatus == OrderStatus.Delivered
+            && order.PaymentMethod == PaymentMethods.CashOnDelivery
+            && order.PaymentStatus == PaymentStatuses.Unpaid)
+        {
+            order.PaymentStatus = PaymentStatuses.Paid;
+        }
 
         await _orderRepository.SaveChangesAsync();
         return AdminOrderDto.From(order);
@@ -2986,6 +3290,13 @@ public class OrderRepository : IOrderRepository
             .FirstOrDefaultAsync(o => o.Id == id && o.UserId == userId);
     }
 
+    public async Task<Order?> GetByIdForUserTrackedAsync(int id, int userId)
+    {
+        return await _context.Orders
+            .Include(o => o.Items)
+            .FirstOrDefaultAsync(o => o.Id == id && o.UserId == userId);
+    }
+
     public async Task<Order?> GetByIdForUserWithProductsAsync(int id, int userId)
     {
         return await _context.Orders
@@ -3028,7 +3339,6 @@ public class OrderRepository : IOrderRepository
 
     public async Task PlaceOrderAsync(Order order, List<CartItem> cartLines)
     {
-        // If anything fails before CommitAsync, leaving this block rolls everything back.
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
         try
@@ -3036,15 +3346,11 @@ public class OrderRepository : IOrderRepository
             _context.Orders.Add(order);
             _context.CartItems.RemoveRange(cartLines);
 
-            // Saves in one go: the new order, its items, the lower stock of each product,
-            // optional saved address, and the removal of the cart lines.
             await _context.SaveChangesAsync();
-
             await transaction.CommitAsync();
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Another buyer changed the same product's stock a moment ago.
             throw new InvalidOperationException("Stock changed while placing your order. Please try again.");
         }
     }
@@ -3055,19 +3361,25 @@ public class OrderRepository : IOrderRepository
 
         try
         {
-            // Saves both the Cancelled status and the restored product stock together
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new InvalidOperationException("Stock changed while cancelling your order. Please try again.");
+            throw new InvalidOperationException("This order or its stock changed while cancelling. Please reload and try again.");
         }
     }
 
     public async Task SaveChangesAsync()
     {
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException("This order was updated by someone else. Please reload and try again.");
+        }
     }
 }
 ```
@@ -3105,6 +3417,33 @@ public class OrdersController : ControllerBase
         {
             var order = await _orderService.CheckoutAsync(User.GetUserId(), input);
             return CreatedAtAction(nameof(GetById), new { id = order.Id }, order);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("{id}/pay")]
+    [ProducesResponseType(typeof(OrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<OrderDto>> Pay(int id, PayOrderDto input)
+    {
+        try
+        {
+            var order = await _orderService.PayAsync(User.GetUserId(), id, input);
+
+            if (order == null)
+                return NotFound(new { message = "Order not found." });
+
+            return Ok(order);
         }
         catch (ArgumentException ex)
         {
@@ -3251,68 +3590,79 @@ public class AdminOrdersController : ControllerBase
 
 ## 16. Phase 2: the IbnSina Pharma Android app (Flutter plan) & Design System
 
-- **Owner's source of truth:** `PLAN(1).md` (Android portrait, English UI, EGP currency, individual customers, `provider` + `dio` + `flutter_secure_storage` + `shared_preferences` + `google_fonts` + `intl`).
-- **Visual reference:** `IbnSina Pharma design system(4).html` (v4 — includes Cart remove/clear/unavailable mockups, semantic colors, Nunito scale, radii 28/20/999, `ambientStrong` and `ambientSoft` washes).
-- **Review findings to apply in Flutter:**
+- **Owner's source of truth:** `docs/PLAN.md` (Android portrait, English UI, EGP currency, individual customers, `provider` + `dio` + `flutter_secure_storage` + `shared_preferences` + `google_fonts` + `intl`).
+- **Visual reference:** `docs/design_system.html` (v4 — semantic colors, Nunito scale, radii 28/20/999, `ambientStrong` and `ambientSoft` washes).
+- **Applied Flutter rules:**
   - Fade only the image tile + `+` button on out-of-stock cards (keep text/badge at full opacity for WCAG contrast).
   - Keep `AppColors.accent` (`#0083bf`) for icons/progress only; use `AppColors.primary` (`#00518a`) for text links.
-  - Handle both `!item.isAvailable` and `item.quantity > item.stock` in the Cart UI so a disabled Checkout button always explains why.
-  - On Checkout, `POST /api/Orders` now supports `saveAddress: true` and automatic profile-address fallback (no need for a separate `PUT /api/Auth/me` call just to save the address).
+  - Handle both `!item.isAvailable` and `item.quantity > item.stock` in Cart UI.
+  - Frosted Liquid Glass only on floating chrome (`AppBottomNav`, pinned Home search bar, `LoginScreen` card, Product Details floating back button + sticky bottom bar).
 
 ---
 
 ## 17. Backend Batch 1 (B1.1–B1.9) **(DONE)**
 
 All Batch 1 steps (B1.1–B1.9) are complete.
-- **SQL scripts applied in order:** `IbnSinaDatabase.sql` → `IbnSinaUsersAndCart.sql` → `IbnSinaOrders.sql` → `IbnSinaBatch1.sql`.
-- **`IbnSinaDemoData.sql`:** Written and reviewed (25 non-prescription products, 6 categories, no Antibiotics), **deliberately not run yet**. Before running it, back up the DB and use the conditional `DBCC CHECKIDENT` reseed (only reseed when `sys.identity_columns.last_value IS NOT NULL`) so empty tables don't start at Id `0`.
-- **Postman:** 36-request collection (`1 Happy path` 01–16 + `2 Failure paths` F01–F16) imported and run green on 14 Dec.
+- **SQL scripts applied in order:** `IbnSinaDatabase.sql` → `IbnSinaUsersAndCart.sql` → `IbnSinaOrders.sql` → `IbnSinaBatch1.sql` → `IbnSinaBatch2.sql`.
+- **`IbnSinaDemoData.sql`:** Written and reviewed (25 non-prescription products, 6 categories, no Antibiotics), **deliberately not run yet**.
+- **Postman:** 36-request collection imported and run green on 14 Dec.
 
 ---
 
-## 18. Supervisor Review Refinements (20 December 2026) **(DONE — LATEST)**
+## 18. Supervisor Review Refinements (20 December 2026) **(DONE)**
 
-### 18.1 Summary of changes
+Completed and verified in Swagger: clean JWT claims (`sub`, `email`, `name`, `role`, `jti`), `ValidationService`, Swagger auto-authorize, `PUT /api/admin/products/{id}/stock`, `POST /api/Orders/{id}/cancel`, `AdminOrdersController`, and Checkout `SaveAddress` + profile-address fallback.
 
-| Step | Feature | Files Added / Updated | Status |
-|---|---|---|---|
-| **1** | Clean JWT claims (`sub`, `email`, `name`, `role`, `jti`), `MapInboundClaims = false`, `NameClaimType`/`RoleClaimType` | `JwtTokenService.cs`, `Program.cs`, `ClaimsPrincipalExtensions.cs` | **Done & verified in `jwt.io`** |
-| **2** | Singleton `ValidationService` with compiled Password RegEx (8–100, upper/lower/digit/special), `CleanPhone`, `CleanImageUrl`; trimmed product `Name`/`Description` | `ValidationService.cs`, `AuthService.cs`, `ProductService.cs`, `Program.cs` | **Done & verified** |
-| **3** | Swagger auto-authorize on Login/Register/Refresh + clear on Logout + `EnablePersistAuthorization()` | `wwwroot/swagger-auto-auth.js`, `Program.cs` | **Done & verified** |
-| **4A** | Admin stock update endpoint (`PUT /api/admin/products/{id}/stock`) with `RowVersion` 409 protection | `UpdateStockDto.cs`, `IProductRepository.cs`, `ProductRepository.cs`, `ProductService.cs`, `AdminProductsController.cs` | **Done & verified** |
-| **4B** | Cancel `Pending` order (`POST /api/Orders/{id}/cancel`) restoring stock in one transaction; `OrderStatus` cleaned up (`Pending`, `Shipped`, `Delivered`, `Cancelled`) | `OrderStatus.cs`, `OrderItem.cs`, `IOrderRepository.cs`, `OrderRepository.cs`, `OrderService.cs`, `OrdersController.cs` | **Done & verified** |
-| **4C** | Admin order listing (`GET /api/admin/orders?status=&page=&pageSize=`), details (`GET /api/admin/orders/{id}`) with buyer info, forward-only status update (`PUT /api/admin/orders/{id}/status`), `.AsNoTracking()` on read queries | `Order.cs`, `UpdateOrderStatusDto.cs`, `AdminOrderSummaryDto.cs`, `AdminOrderDto.cs`, `IOrderRepository.cs`, `OrderRepository.cs`, `OrderService.cs`, `AdminOrdersController.cs` | **Done & verified** |
-| **4D** | Checkout `SaveAddress` flag + automatic fallback to saved `User.Address` inside the checkout transaction | `CheckoutDto.cs`, `OrderService.cs` | **Done & verified** |
+---
 
-### 18.2 Complete current endpoint reference
+## 19. Backend Batch 2 (Payments, Discounts & Concurrency) + Flutter F1–F3a (21 December 2026) **(DONE — LATEST)**
+
+### 19.1 Backend Batch 2 (`IbnSinaSolution`) — Verified in Swagger & Pushed to `origin/master`
+
+| Area | Changes |
+|---|---|
+| **SQL (`IbnSinaBatch2.sql`)** | Added `Orders.ContactPhone`, `PaymentMethod`, `PaymentStatus`, `PaymentReference`, `RowVersion` (with CHECK constraints) and `Products.DiscountPrice` (with CHECK `> 0 AND < Price`). |
+| **Domain** | Added `PaymentMethods.cs`, `PaymentStatuses.cs`; updated `Order.cs` and `Product.cs`. |
+| **Discounts** | Added `ProductPricing.cs`; updated Product & Cart DTOs/Services (`price`, `originalPrice`, `discountPercent`, `originalUnitPrice`, `totalSavings`); `OrderService.CheckoutAsync` snapshots discounted `unitPrice`. |
+| **Payments & Concurrency** | Added `PayOrderDto.cs`, `IPaymentService.cs`, `Infrastructure/Payments/FakePaymentService.cs`; added `POST /api/Orders/{id}/pay`; cancel auto-refunds paid orders (`Refunded`); admin blocked from shipping unpaid card orders (`409`); COD auto-marks `Paid` on `Delivered`; `OrderRepository.SaveChangesAsync` catches `DbUpdateConcurrencyException` (`409`). |
+
+### 19.2 Flutter App (`ibnsina_app`) — Completed Milestones
+
+- **Architecture:** Pragmatic MVVM with `Provider` (`screens/`, `widgets/`, `providers/`, `services/`, `models/`, `core/`). Separate Git repo from `IbnSinaSolution`. Connects to local backend via `adb reverse tcp:5055 tcp:5055`.
+- **F1 (Done):** Theme tokens, `ApiClient` (single-flight rotating refresh), `TokenStorage`, `AppBackground`, bounce scroll.
+- **F2 (Done):** Onboarding, Login (dual-mode), Register, Splash, session restore/offline recovery, `CustomerShell`, `AdminShell`.
+- **F3a + Part A (Done):** Home (logo row, transparent-header pinned Frosted Liquid Glass search bar, auto-advancing banner, categories, 2-column infinite-scroll grid, skeletons), Product Details (`Hero`, frosted back button & sticky bar), Cart tab + `CartProvider`, floating Frosted Liquid Glass capsule `AppBottomNav` with sliding active pill & haptics, `PopScope` swipe-back to Home, redesigned `AppEmptyState` with quick-jump category chips, custom adaptive app icon, and Android 12+ native splash (`#F3F3F3`).
+
+### 19.3 Complete current endpoint reference
 
 | Method & Route | Auth | Purpose |
 |---|---|---|
 | `POST /api/Auth/register` | Public | Register (`fullName`, `email`, `password` [RegEx], optional `phone`) |
 | `POST /api/Auth/login` | Public | Login → `{ token, expiresAt, refreshToken, user }` |
 | `POST /api/Auth/refresh` | Public | Rotate refresh token → new pair |
-| `GET /api/Auth/me` | Bearer | Current user profile (incl. `phone`, `address`, UTC `createdAt`) |
+| `GET /api/Auth/me` | Bearer | Current user profile (`phone`, `address`, UTC `createdAt`) |
 | `PUT /api/Auth/me` | Bearer | Update `fullName`, `phone`, `address` |
 | `POST /api/Auth/logout` | Bearer | Revoke refresh token |
 | `GET /api/Users` | Admin | List all users |
 | `PUT /api/Users/{id}/role` | Admin | Change another user's role (`User`/`Admin`) |
 | `GET /api/Categories` / `/{id}` | Public | List / get category |
 | `POST`/`PUT`/`DELETE /api/Categories` | Admin | Create / update / delete category (409 if has products) |
-| `GET /api/Products` / `/{id}` | Public | Paged active products (`search`, `categoryId`, `page`, `pageSize`) / detail |
-| `POST`/`PUT`/`DELETE /api/Products` | Admin | Create / update (no stock) / soft-delete product |
-| `PUT /api/admin/products/{id}/stock` | Admin | Update product stock safely (works on hidden products too, 409 on concurrency) |
-| `GET`/`POST`/`PUT`/`DELETE /api/Cart` | Bearer | Scoped cart CRUD (`imageUrl`, `stock`, `isAvailable`, `itemCount`, `canCheckout`) |
-| `POST /api/Orders` | Bearer | Transactional checkout (optional `shippingAddress` with profile fallback + `saveAddress`) |
-| `GET /api/Orders` / `/{id}` | Bearer | My orders / order detail (404 for other users) |
-| `POST /api/Orders/{id}/cancel` | Bearer | Cancel own `Pending` order & restore stock in transaction (409 if not Pending) |
-| `GET /api/admin/orders` / `/{id}` | Admin | Paged all orders (`?status=`) & detail with buyer name/email/phone/address |
-| `PUT /api/admin/orders/{id}/status` | Admin | Forward-only status update (`Pending` → `Shipped` → `Delivered`) |
+| `GET /api/Products` / `/{id}` | Public | Paged active products (`price`, `originalPrice`, `discountPercent`, `stockStatus`) / detail |
+| `POST`/`PUT`/`DELETE /api/Products` | Admin | Create / update (incl. optional `discountPrice`, no stock) / soft-delete product |
+| `PUT /api/admin/products/{id}/stock` | Admin | Update product stock safely (409 on concurrency) |
+| `GET`/`POST`/`PUT`/`DELETE /api/Cart` | Bearer | Scoped cart CRUD (`unitPrice`, `originalUnitPrice`, `discountPercent`, `totalSavings`, `imageUrl`, `stock`, `isAvailable`, `itemCount`, `canCheckout`) |
+| `POST /api/Orders` | Bearer | Transactional checkout (`shippingAddress?`, `saveAddress`, `contactPhone?`, `paymentMethod`) |
+| `POST /api/Orders/{id}/pay` | Bearer | Pay pending `Card` order via `IPaymentService` (`400` on decline, `409` on invalid state/concurrency) |
+| `GET /api/Orders` / `/{id}` | Bearer | My orders / order detail (incl. payment fields; 404 for other users) |
+| `POST /api/Orders/{id}/cancel` | Bearer | Cancel own `Pending` order, restore stock & refund if `Paid` (409 on invalid state/concurrency) |
+| `GET /api/admin/orders` / `/{id}` | Admin | Paged all orders (`?status=`) & detail with buyer + payment info |
+| `PUT /api/admin/orders/{id}/status` | Admin | Forward-only status update (`Pending` → `Shipped` → `Delivered`; blocks unpaid Card ship; auto-pays COD on `Delivered`) |
 
-### 18.3 Complete solution file map
+### 19.4 Complete solution file map
 
-- **Domain:** `Constants/` (`OrderStatus.cs` 15.1, `Roles.cs` 14.1, `StockStatus.cs` 7.2); `Entities/` (`CartItem.cs` 14.1, `Category.cs` 7.2, `Order.cs` 15.1, `OrderItem.cs` 15.1, `Product.cs` 7.2, `User.cs` 14.1).
-- **Application:** `DTOs/` (all 26 DTOs across 7.2, 14.1, 15.1); `Interfaces/` (all 7 interfaces across 7.2, 14.1, 15.1); `Services/` (`AuthService.cs` 14.1, `CartService.cs` 14.1, `CategoryService.cs` 7.2, `OrderService.cs` 15.1, `ProductService.cs` 7.2, `UserService.cs` 14.1, `ValidationService.cs` 7.2); `Settings/` (`InventorySettings.cs` 7.2).
-- **Infrastructure:** `Auth/` (`BCryptPasswordHasher.cs`, `JwtSettings.cs`, `JwtTokenService.cs` — all 14.1); `Data/` (`AppDbContext.cs`, `UtcDateTimeConverters.cs` — 14.1); `Repositories/` (`CartRepository.cs` 14.1, `CategoryRepository.cs` 7.2, `OrderRepository.cs` 15.1, `ProductRepository.cs` 7.2, `UserRepository.cs` 14.1).
+- **Domain:** `Constants/` (`OrderStatus.cs` 15.1, `PaymentMethods.cs` 15.1, `PaymentStatuses.cs` 15.1, `Roles.cs` 14.1, `StockStatus.cs` 7.2); `Entities/` (`CartItem.cs` 14.1, `Category.cs` 7.2, `Order.cs` 15.1, `OrderItem.cs` 15.1, `Product.cs` 7.2, `User.cs` 14.1).
+- **Application:** `DTOs/` (all 27 DTOs across 7.2, 14.1, 15.1); `Interfaces/` (all 8 interfaces across 7.2, 14.1, 15.1); `Services/` (`AuthService.cs` 14.1, `CartService.cs` 14.1, `CategoryService.cs` 7.2, `OrderService.cs` 15.1, `ProductPricing.cs` 7.2, `ProductService.cs` 7.2, `UserService.cs` 14.1, `ValidationService.cs` 7.2); `Settings/` (`InventorySettings.cs` 7.2).
+- **Infrastructure:** `Auth/` (`BCryptPasswordHasher.cs`, `JwtSettings.cs`, `JwtTokenService.cs` — all 14.1); `Data/` (`AppDbContext.cs`, `UtcDateTimeConverters.cs` — 14.1); `Payments/` (`FakePaymentService.cs` 15.1); `Repositories/` (`CartRepository.cs` 14.1, `CategoryRepository.cs` 7.2, `OrderRepository.cs` 15.1, `ProductRepository.cs` 7.2, `UserRepository.cs` 14.1).
 - **IbnSina (API):** `Controllers/` (`AdminOrdersController.cs` 15.1, `AdminProductsController.cs` 7.2, `AuthController.cs` 14.1, `CartController.cs` 14.1, `CategoriesController.cs` 7.2, `OrdersController.cs` 15.1, `ProductsController.cs` 7.2, `UsersController.cs` 14.1); `Extensions/` (`ClaimsPrincipalExtensions.cs` 14.1); `wwwroot/` (`swagger-auto-auth.js` 14.1, `images/products/`); `appsettings.json` & `Program.cs` (14.1).
 
 *End of PROJECT_CONTEXT.md*

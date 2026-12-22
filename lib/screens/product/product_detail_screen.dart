@@ -15,6 +15,7 @@ import '../../providers/cart_provider.dart';
 import '../../services/product_service.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_button.dart';
+import '../../widgets/discount_badge.dart';
 import '../../widgets/glass_surface.dart';
 import '../../widgets/press_bounce.dart';
 import '../../widgets/product_image.dart';
@@ -176,8 +177,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             Positioned(
                               top: AppSpace.l,
                               right: AppSpace.m,
-                              child: StockBadge(
-                                stockStatus: _product.stockStatus,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (_product.hasDiscount) ...[
+                                    DiscountBadge(
+                                      discountPercent:
+                                          _product.discountPercent!,
+                                    ),
+                                    const SizedBox(width: AppSpace.s),
+                                  ],
+                                  StockBadge(
+                                    stockStatus: _product.stockStatus,
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -188,11 +201,38 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       const SizedBox(height: AppSpace.xs),
                       Text(_product.name, style: AppText.title),
                       const SizedBox(height: AppSpace.s),
-                      Text(
-                        Formatters.price(_product.price),
-                        style: AppText.title.copyWith(color: AppColors.primary),
-                        maxLines: 1,
-                      ),
+                      if (_product.hasDiscount)
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: AppSpace.m,
+                          runSpacing: AppSpace.xs,
+                          children: [
+                            Text(
+                              Formatters.price(_product.price),
+                              style: AppText.title.copyWith(
+                                color: AppColors.danger,
+                              ),
+                              maxLines: 1,
+                            ),
+                            Text(
+                              Formatters.price(_product.originalPrice!),
+                              style: AppText.body.copyWith(
+                                color: AppColors.textSecondary,
+                                decoration: TextDecoration.lineThrough,
+                                decorationColor: AppColors.textSecondary,
+                              ),
+                              maxLines: 1,
+                            ),
+                          ],
+                        )
+                      else
+                        Text(
+                          Formatters.price(_product.price),
+                          style: AppText.title.copyWith(
+                            color: AppColors.primary,
+                          ),
+                          maxLines: 1,
+                        ),
                       const SizedBox(height: AppSpace.l),
                       Text('Description', style: AppText.heading),
                       const SizedBox(height: AppSpace.s),

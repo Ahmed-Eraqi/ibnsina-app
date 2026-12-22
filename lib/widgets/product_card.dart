@@ -9,6 +9,7 @@ import '../core/theme/app_space.dart';
 import '../core/theme/app_text.dart';
 import '../core/utils/formatters.dart';
 import '../models/product.dart';
+import 'discount_badge.dart';
 import 'press_bounce.dart';
 import 'product_image.dart';
 import 'stock_badge.dart';
@@ -75,6 +76,14 @@ class ProductCard extends StatelessWidget {
                         left: AppSpace.s,
                         child: StockBadge(stockStatus: product.stockStatus),
                       ),
+                      if (product.hasDiscount)
+                        Positioned(
+                          top: AppSpace.s,
+                          right: AppSpace.s,
+                          child: DiscountBadge(
+                            discountPercent: product.discountPercent!,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -94,12 +103,37 @@ class ProductCard extends StatelessWidget {
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.only(left: AppSpace.xs),
-                        child: Text(
-                          Formatters.price(product.price),
-                          style: AppText.price,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        child: product.hasDiscount
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    Formatters.price(product.originalPrice!),
+                                    style: AppText.caption.copyWith(
+                                      color: AppColors.textSecondary,
+                                      decoration: TextDecoration.lineThrough,
+                                      decorationColor: AppColors.textSecondary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    Formatters.price(product.price),
+                                    style: AppText.price.copyWith(
+                                      color: AppColors.danger,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              )
+                            : Text(
+                                Formatters.price(product.price),
+                                style: AppText.price,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                       ),
                     ),
                     _AddCircleButton(

@@ -148,6 +148,34 @@ class AuthProvider extends ChangeNotifier {
     return response;
   }
 
+  /// Updates fullName, phone, and address via PUT /api/Auth/me and syncs local state.
+  Future<User> updateProfile({
+    required String fullName,
+    String? phone,
+    String? address,
+  }) async {
+    final updated = await authService.updateProfile(
+      fullName: fullName,
+      phone: phone,
+      address: address,
+    );
+    _user = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  /// Best-effort profile refresh (e.g. after Checkout with saveAddress = true).
+  Future<void> reloadProfile() async {
+    if (_user == null) return;
+    try {
+      final fresh = await authService.getMe();
+      _user = fresh;
+      notifyListeners();
+    } catch (_) {
+      // Non-critical: keep existing cached profile if refresh fails transiently.
+    }
+  }
+
   /// Logs out on the server (best-effort) and always clears local session state.
   Future<void> logout() async {
     try {

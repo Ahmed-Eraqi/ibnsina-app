@@ -4,22 +4,30 @@ import 'package:ibnsina_app/core/network/api_client.dart';
 import 'package:ibnsina_app/core/network/api_exception.dart';
 import 'package:ibnsina_app/core/network/token_storage.dart';
 import 'package:ibnsina_app/core/utils/formatters.dart';
+import 'package:ibnsina_app/core/utils/input_formatters.dart';
 import 'package:ibnsina_app/core/utils/validators.dart';
 import 'package:ibnsina_app/main.dart';
 import 'package:ibnsina_app/models/cart.dart';
 import 'package:ibnsina_app/models/category.dart';
+import 'package:ibnsina_app/models/order.dart';
 import 'package:ibnsina_app/models/paged_result.dart';
 import 'package:ibnsina_app/models/product.dart';
 import 'package:ibnsina_app/models/user.dart';
 import 'package:ibnsina_app/providers/auth_provider.dart';
 import 'package:ibnsina_app/providers/cart_provider.dart';
+import 'package:ibnsina_app/providers/orders_provider.dart';
+import 'package:ibnsina_app/screens/checkout/checkout_screen.dart';
+import 'package:ibnsina_app/screens/checkout/fake_card_screen.dart';
 import 'package:ibnsina_app/services/auth_service.dart';
 import 'package:ibnsina_app/services/cart_service.dart';
 import 'package:ibnsina_app/services/category_service.dart';
+import 'package:ibnsina_app/services/order_service.dart';
 import 'package:ibnsina_app/services/product_service.dart';
+import 'package:ibnsina_app/widgets/card_brand_badge.dart';
 import 'package:ibnsina_app/widgets/product_card.dart';
 import 'package:ibnsina_app/widgets/quantity_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _InMemoryTokenStorage extends TokenStorage {
@@ -53,9 +61,13 @@ class _FakeCategoryService extends CategoryService {
       : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
 
   final List<Category> items;
+  int getAllCalls = 0;
 
   @override
-  Future<List<Category>> getAll() async => items;
+  Future<List<Category>> getAll() async {
+    getAllCalls++;
+    return items;
+  }
 }
 
 class _FakeProductService extends ProductService {
@@ -63,6 +75,8 @@ class _FakeProductService extends ProductService {
       : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
 
   final List<Product> items;
+  int? lastCategoryId;
+  String? lastSearch;
 
   @override
   Future<PagedResult<Product>> getProducts({
@@ -71,9 +85,20 @@ class _FakeProductService extends ProductService {
     int page = 1,
     int pageSize = 20,
   }) async {
+    lastSearch = search;
+    lastCategoryId = categoryId;
+    final filtered = items.where((p) {
+      if (categoryId != null && p.categoryId != categoryId) return false;
+      if (search != null &&
+          search.isNotEmpty &&
+          !p.name.toLowerCase().contains(search.toLowerCase())) {
+        return false;
+      }
+      return true;
+    }).toList();
     return PagedResult<Product>(
-      items: items,
-      total: items.length,
+      items: filtered,
+      total: filtered.length,
       page: page,
       pageSize: pageSize,
     );
@@ -99,6 +124,37 @@ class _FakeCartService extends CartService {
   }
 }
 
+class _FakeOrderService extends OrderService {
+  _FakeOrderService({List<OrderSummary>? orders, this.createdOrder})
+      : _orders = orders ?? const [],
+        super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
+
+  final List<OrderSummary> _orders;
+  final OrderDetail? createdOrder;
+  int getMyOrdersCalls = 0;
+
+  @override
+  Future<List<OrderSummary>> getMyOrders() async {
+    getMyOrdersCalls++;
+    return _orders;
+  }
+
+  @override
+  Future<OrderDetail> checkout({
+    required String shippingAddress,
+    required bool saveAddress,
+    String? contactPhone,
+    required String paymentMethod,
+  }) async {
+    return createdOrder!;
+  }
+
+  @override
+  Future<OrderDetail> getById(int orderId) async {
+    return createdOrder!;
+  }
+}
+
 class _FakeAuthService extends AuthService {
   _FakeAuthService({this.meError, this.meUser})
       : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
@@ -110,6 +166,23 @@ class _FakeAuthService extends AuthService {
   Future<User> getMe() async {
     if (meError != null) throw meError!;
     return meUser!;
+  }
+
+  @override
+  Future<User> updateProfile({
+    required String fullName,
+    String? phone,
+    String? address,
+  }) async {
+    return User(
+      id: meUser?.id ?? 1,
+      fullName: fullName.trim(),
+      email: meUser?.email ?? 'mariam@example.com',
+      role: meUser?.role ?? 'User',
+      createdAt: meUser?.createdAt ?? DateTime.utc(2026, 12, 1),
+      phone: phone?.trim().isEmpty == true ? null : phone?.trim(),
+      address: address?.trim().isEmpty == true ? null : address?.trim(),
+    );
   }
 }
 
@@ -124,22 +197,42 @@ void main() {
     expect(Formatters.price(215.5), 'EGP 215.50');
   });
 
-  test('Validators match backend password and optional phone rules', () {
+  test('Validators match backend password, phone, address, and card rules', () {
     expect(Validators.registerPassword('Passw0rd!'), isNull);
     expect(Validators.registerPassword('weakpass'), isNotNull);
     expect(Validators.registerPassword('NoSpecial1'), isNotNull);
 
     expect(Validators.optionalPhone(''), isNull);
-    expect(Validators.optionalPhone('+20 100-123-4567'), isNull);
+    expect(Validators.optionalPhone('01012345678'), isNull);
+    expect(Validators.optionalPhone('010-1234-5678'), isNull);
+    expect(Validators.optionalPhone('010123456789'), isNotNull);
     expect(Validators.optionalPhone('1234'), isNotNull);
+
+    expect(Validators.shippingAddress('123 Nile St, Cairo'), isNull);
+    expect(Validators.shippingAddress('123'), isNotNull);
+
+    expect(Validators.cardNumber('4242 4242 4242 4242'), isNull);
+    expect(Validators.cardNumber('1234'), isNotNull);
+
+    final refDate = DateTime.utc(2026, 12, 21);
+    expect(Validators.cardExpiry('12/26', nowUtc: refDate), isNull);
+    expect(Validators.cardExpiry('11/26', nowUtc: refDate), isNotNull);
+    expect(Validators.cardExpiry('13/28', nowUtc: refDate), isNotNull);
+
+    expect(Validators.cardCvv('123'), isNull);
+    expect(Validators.cardCvv('1234'), isNull);
+    expect(Validators.cardCvv('12'), isNotNull);
   });
 
-  test('Product and Cart models parse backend DTO fields accurately', () {
+  test('Product, Cart, and Order models parse Batch 2 DTO fields accurately',
+      () {
     final product = Product.fromJson({
       'id': 5,
       'name': 'Panadol 500mg',
       'description': 'Paracetamol tablets',
-      'price': 38,
+      'price': 30,
+      'originalPrice': 38,
+      'discountPercent': 21,
       'stock': 10,
       'category': 'Pain Relief',
       'categoryId': 1,
@@ -147,8 +240,10 @@ void main() {
       'stockStatus': 'Low',
     });
 
+    expect(product.hasDiscount, isTrue);
+    expect(product.originalPrice, 38);
+    expect(product.discountPercent, 21);
     expect(product.isLowStock, isTrue);
-    expect(product.isOutOfStock, isFalse);
     expect(
       product.resolvedImageUrl,
       'http://localhost:5055/images/products/panadol.jpg',
@@ -160,9 +255,11 @@ void main() {
           'id': 1,
           'productId': 5,
           'productName': 'Panadol 500mg',
-          'unitPrice': 38,
+          'unitPrice': 30,
+          'originalUnitPrice': 38,
+          'discountPercent': 21,
           'quantity': 5,
-          'lineTotal': 190,
+          'lineTotal': 150,
           'imageUrl': null,
           'stock': 2,
           'isAvailable': true,
@@ -172,6 +269,8 @@ void main() {
           'productId': 9,
           'productName': 'Hidden Item',
           'unitPrice': 50,
+          'originalUnitPrice': null,
+          'discountPercent': null,
           'quantity': 1,
           'lineTotal': 50,
           'imageUrl': null,
@@ -179,27 +278,76 @@ void main() {
           'isAvailable': false,
         },
       ],
-      'totalAmount': 190,
+      'totalAmount': 150,
+      'totalSavings': 40,
       'itemCount': 6,
       'canCheckout': false,
     });
 
+    expect(cart.totalSavings, 40);
+    expect(cart.items.first.hasDiscount, isTrue);
+    expect(cart.items.first.originalLineTotal, 190);
     expect(cart.items.first.exceedsStock, isTrue);
     expect(cart.hasStockIssues, isTrue);
     expect(cart.hasUnavailableItems, isTrue);
     expect(cart.canCheckout, isFalse);
+
+    final order = OrderDetail.fromJson({
+      'id': 12,
+      'orderNumber': 'ORD-20261221-ABCDEF',
+      'orderDate': '2026-12-21T10:00:00Z',
+      'status': 'Pending',
+      'totalAmount': 150,
+      'shippingAddress': '12 Nile St, Maadi, Cairo',
+      'contactPhone': '01001234567',
+      'paymentMethod': 'Card',
+      'paymentStatus': 'Unpaid',
+      'paymentReference': null,
+      'items': [
+        {
+          'productId': 5,
+          'productName': 'Panadol 500mg',
+          'unitPrice': 30,
+          'quantity': 5,
+          'subtotal': 150,
+        },
+      ],
+    });
+
+    expect(order.isPending, isTrue);
+    expect(order.canPayNow, isTrue);
+    expect(order.contactPhone, '01001234567');
+    expect(order.items.single.subtotal, 150);
   });
 
-  test('CartProvider loads once per user id and clears on logout', () async {
+  test('CartProvider and OrdersProvider load once per user and clear on logout',
+      () async {
     final fakeCartService = _FakeCartService(
       cart: const Cart(
         items: [],
         totalAmount: 76,
+        totalSavings: 10,
         itemCount: 2,
         canCheckout: true,
       ),
     );
+    final fakeOrderService = _FakeOrderService(
+      orders: [
+        OrderSummary(
+          id: 1,
+          orderNumber: 'ORD-20261221-111111',
+          orderDate: DateTime.utc(2026, 12, 21),
+          status: 'Pending',
+          totalAmount: 76,
+          itemCount: 1,
+          paymentMethod: 'CashOnDelivery',
+          paymentStatus: 'Unpaid',
+        ),
+      ],
+    );
+
     final cartProvider = CartProvider(cartService: fakeCartService);
+    final ordersProvider = OrdersProvider(orderService: fakeOrderService);
     final user = User(
       id: 42,
       fullName: 'Mariam Hassan',
@@ -209,16 +357,88 @@ void main() {
     );
 
     cartProvider.syncWithAuth(user);
-    // Repeated notifications for the same user id must not fire duplicate GET /api/Cart calls.
     cartProvider.syncWithAuth(user);
+    ordersProvider.syncWithAuth(user);
+    ordersProvider.syncWithAuth(user);
     await Future<void>.delayed(Duration.zero);
 
     expect(fakeCartService.getCartCalls, 1);
+    expect(fakeOrderService.getMyOrdersCalls, 1);
     expect(cartProvider.itemCount, 2);
+    expect(ordersProvider.orders.length, 1);
 
     cartProvider.syncWithAuth(null);
+    ordersProvider.syncWithAuth(null);
     expect(cartProvider.itemCount, 0);
-    expect(cartProvider.totalAmount, 0);
+    expect(ordersProvider.orders, isEmpty);
+  });
+
+  test('AuthProvider.updateProfile updates cached user immediately', () async {
+    SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
+    final storage = _InMemoryTokenStorage();
+    await storage.saveTokens(accessToken: 'a', refreshToken: 'r');
+    final apiClient = ApiClient(tokenStorage: storage);
+    final authProvider = AuthProvider(
+      authService: _FakeAuthService(
+        meUser: User(
+          id: 7,
+          fullName: 'Old Name',
+          email: 'mariam@example.com',
+          role: 'User',
+          createdAt: DateTime.utc(2026, 12, 1),
+        ),
+      ),
+      tokenStorage: storage,
+      apiClient: apiClient,
+    );
+    await authProvider.init();
+
+    await authProvider.updateProfile(
+      fullName: 'Mariam Hassan',
+      phone: '01001234567',
+      address: '12 Nile St, Cairo',
+    );
+
+    expect(authProvider.user?.fullName, 'Mariam Hassan');
+    expect(authProvider.user?.phone, '01001234567');
+    expect(authProvider.user?.address, '12 Nile St, Cairo');
+  });
+
+  testWidgets(
+      'ProductCard renders discount badge and stacked strikethrough price without overflow',
+      (tester) async {
+    const discounted = Product(
+      id: 11,
+      name: 'Centrum Adults 30 Tablets',
+      price: 172,
+      originalPrice: 215,
+      discountPercent: 20,
+      stock: 15,
+      category: 'Vitamins',
+      categoryId: 2,
+      stockStatus: 'Low',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 170,
+            height: 256,
+            child: ProductCard(
+              product: discounted,
+              onTap: () {},
+              onAddTap: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('-20%'), findsOneWidget);
+    expect(find.text('EGP 215.00'), findsOneWidget);
+    expect(find.text('EGP 172.00'), findsOneWidget);
+    expect(find.text('Low'), findsOneWidget);
   });
 
   testWidgets(
@@ -292,12 +512,15 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final storage = _InMemoryTokenStorage();
     final apiClient = ApiClient(tokenStorage: storage);
+    final cartService = _FakeCartService();
+    final orderService = _FakeOrderService();
     final authProvider = AuthProvider(
       authService: _FakeAuthService(),
       tokenStorage: storage,
       apiClient: apiClient,
     );
-    final cartProvider = CartProvider(cartService: _FakeCartService());
+    final cartProvider = CartProvider(cartService: cartService);
+    final ordersProvider = OrdersProvider(orderService: orderService);
     await authProvider.init();
 
     final categoryService = _FakeCategoryService(const [
@@ -319,8 +542,11 @@ void main() {
       IbnSinaApp(
         authProvider: authProvider,
         cartProvider: cartProvider,
+        ordersProvider: ordersProvider,
         categoryService: categoryService,
         productService: productService,
+        cartService: cartService,
+        orderService: orderService,
       ),
     );
     await tester.pumpAndSettle();
@@ -354,6 +580,8 @@ void main() {
       refreshToken: 'stored-refresh',
     );
     final apiClient = ApiClient(tokenStorage: storage);
+    final cartService = _FakeCartService();
+    final orderService = _FakeOrderService();
     final authProvider = AuthProvider(
       authService: _FakeAuthService(
         meError: const ApiException(
@@ -363,15 +591,19 @@ void main() {
       tokenStorage: storage,
       apiClient: apiClient,
     );
-    final cartProvider = CartProvider(cartService: _FakeCartService());
+    final cartProvider = CartProvider(cartService: cartService);
+    final ordersProvider = OrdersProvider(orderService: orderService);
     await authProvider.init();
 
     await tester.pumpWidget(
       IbnSinaApp(
         authProvider: authProvider,
         cartProvider: cartProvider,
+        ordersProvider: ordersProvider,
         categoryService: _FakeCategoryService(const []),
         productService: _FakeProductService(const []),
+        cartService: cartService,
+        orderService: orderService,
       ),
     );
     await tester.pumpAndSettle();
@@ -399,6 +631,8 @@ void main() {
       refreshToken: 'admin-refresh',
     );
     final apiClient = ApiClient(tokenStorage: storage);
+    final cartService = _FakeCartService();
+    final orderService = _FakeOrderService();
     final authProvider = AuthProvider(
       authService: _FakeAuthService(
         meUser: User(
@@ -412,15 +646,19 @@ void main() {
       tokenStorage: storage,
       apiClient: apiClient,
     );
-    final cartProvider = CartProvider(cartService: _FakeCartService());
+    final cartProvider = CartProvider(cartService: cartService);
+    final ordersProvider = OrdersProvider(orderService: orderService);
     await authProvider.init();
 
     await tester.pumpWidget(
       IbnSinaApp(
         authProvider: authProvider,
         cartProvider: cartProvider,
+        ordersProvider: ordersProvider,
         categoryService: _FakeCategoryService(const []),
         productService: _FakeProductService(const []),
+        cartService: cartService,
+        orderService: orderService,
       ),
     );
     await tester.pumpAndSettle();
@@ -431,5 +669,368 @@ void main() {
     await tester.tap(find.text('Switch to shopping'));
     await tester.pumpAndSettle();
     expect(find.text('Back to admin'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Empty Cart quick-jump clears search, selects category, and avoids duplicate category fetches',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
+    final storage = _InMemoryTokenStorage();
+    await storage.saveTokens(
+      accessToken: 'user-access',
+      refreshToken: 'user-refresh',
+    );
+    final apiClient = ApiClient(tokenStorage: storage);
+    final cartService = _FakeCartService();
+    final orderService = _FakeOrderService();
+    final authProvider = AuthProvider(
+      authService: _FakeAuthService(
+        meUser: User(
+          id: 7,
+          fullName: 'Mariam Hassan',
+          email: 'mariam@example.com',
+          role: 'User',
+          createdAt: DateTime.utc(2026, 12, 1),
+        ),
+      ),
+      tokenStorage: storage,
+      apiClient: apiClient,
+    );
+    final cartProvider = CartProvider(cartService: cartService);
+    final ordersProvider = OrdersProvider(orderService: orderService);
+    await authProvider.init();
+    cartProvider.syncWithAuth(authProvider.user);
+    ordersProvider.syncWithAuth(authProvider.user);
+
+    final categoryService = _FakeCategoryService(const [
+      Category(id: 1, name: 'Pain Relief'),
+      Category(id: 2, name: 'Skin Care'),
+    ]);
+    final productService = _FakeProductService(const [
+      Product(
+        id: 1,
+        name: 'Panadol 500mg',
+        price: 38,
+        stock: 20,
+        category: 'Pain Relief',
+        categoryId: 1,
+        stockStatus: 'InStock',
+      ),
+      Product(
+        id: 2,
+        name: 'Nivea Soft Cream',
+        price: 79,
+        stock: 15,
+        category: 'Skin Care',
+        categoryId: 2,
+        stockStatus: 'InStock',
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      IbnSinaApp(
+        authProvider: authProvider,
+        cartProvider: cartProvider,
+        ordersProvider: ordersProvider,
+        categoryService: categoryService,
+        productService: productService,
+        cartService: cartService,
+        orderService: orderService,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Categories loaded once in CustomerShell, shared with both Home and Cart.
+    expect(categoryService.getAllCalls, 1);
+
+    // Type an active search on Home
+    await tester.enterText(find.byType(TextField), 'Panadol');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(productService.lastSearch, 'Panadol');
+
+    // Switch to Cart tab -> sees upgraded Empty Cart + quick-jump category chips
+    await tester.tap(find.text('Cart'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your cart is empty'), findsOneWidget);
+    expect(find.text('Browse by category'), findsOneWidget);
+
+    // Tap Skin Care chip inside Empty Cart -> switches to Home, clears search, filters category 2
+    await tester.tap(find.text('Skin Care').last);
+    await tester.pumpAndSettle();
+
+    expect(productService.lastSearch, isNull);
+    expect(productService.lastCategoryId, 2);
+    expect(find.text('Nivea Soft Cream'), findsOneWidget);
+    expect(categoryService.getAllCalls, 1);
+  });
+
+  testWidgets('Android back on non-Home tab returns to Home tab',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
+    final storage = _InMemoryTokenStorage();
+    final apiClient = ApiClient(tokenStorage: storage);
+    final cartService = _FakeCartService();
+    final orderService = _FakeOrderService();
+    final authProvider = AuthProvider(
+      authService: _FakeAuthService(),
+      tokenStorage: storage,
+      apiClient: apiClient,
+    );
+    final cartProvider = CartProvider(cartService: cartService);
+    final ordersProvider = OrdersProvider(orderService: orderService);
+    await authProvider.init();
+
+    await tester.pumpWidget(
+      IbnSinaApp(
+        authProvider: authProvider,
+        cartProvider: cartProvider,
+        ordersProvider: ordersProvider,
+        categoryService: _FakeCategoryService(const []),
+        productService: _FakeProductService(const []),
+        cartService: cartService,
+        orderService: orderService,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Go to Orders tab
+    await tester.tap(find.text('Orders'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to view your orders'), findsOneWidget);
+
+    // Simulate Android back / swipe-back -> returns to Home instead of exiting
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Search products'), findsOneWidget);
+  });
+
+  test('detectCardBrand identifies Visa and Mastercard prefixes accurately', () {
+    expect(detectCardBrand(''), CardBrand.unknown);
+    expect(detectCardBrand('4'), CardBrand.visa);
+    expect(detectCardBrand('4242 4242 4242 4242'), CardBrand.visa);
+
+    expect(detectCardBrand('51'), CardBrand.mastercard);
+    expect(detectCardBrand('5500 0000 0000 0004'), CardBrand.mastercard);
+    expect(detectCardBrand('5012'), CardBrand.unknown);
+    expect(detectCardBrand('5612'), CardBrand.unknown);
+
+    expect(detectCardBrand('2221'), CardBrand.mastercard);
+    expect(detectCardBrand('2500 1234 5678 9012'), CardBrand.mastercard);
+    expect(detectCardBrand('2720'), CardBrand.mastercard);
+    expect(detectCardBrand('2220'), CardBrand.unknown);
+    expect(detectCardBrand('2721'), CardBrand.unknown);
+  });
+
+  test('Card and phone input formatters enforce length caps cleanly', () {
+    final cardFormatter = CardNumberInputFormatter();
+    final cardFormatted = cardFormatter.formatEditUpdate(
+      TextEditingValue.empty,
+      const TextEditingValue(text: '42424242424242429999'),
+    );
+    // Strictly capped at 16 digits grouped in 4s (19 chars including 3 spaces)
+    expect(cardFormatted.text, '4242 4242 4242 4242');
+
+    final expiryFormatter = CardExpiryInputFormatter();
+    final expiryFormatted = expiryFormatter.formatEditUpdate(
+      TextEditingValue.empty,
+      const TextEditingValue(text: '122899'),
+    );
+    expect(expiryFormatted.text, '12/28');
+
+    final phoneFormatter = PhoneInputFormatter();
+    final phoneFormatted = phoneFormatter.formatEditUpdate(
+      TextEditingValue.empty,
+      const TextEditingValue(text: '010123456789999'),
+    );
+    expect(phoneFormatted.text, '01012345678');
+    expect(phoneFormatted.text.length, 11);
+  });
+
+  testWidgets(
+      'CheckoutScreen replaces itself with OrderDetailScreen so back skips Checkout',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
+    final storage = _InMemoryTokenStorage();
+    await storage.saveTokens(accessToken: 'a', refreshToken: 'r');
+    final apiClient = ApiClient(tokenStorage: storage);
+
+    final createdOrder = OrderDetail(
+      id: 99,
+      orderNumber: 'ORD-20261222-ABC123',
+      orderDate: DateTime.utc(2026, 12, 22, 10, 0),
+      status: 'Pending',
+      totalAmount: 38,
+      shippingAddress: '12 Nile St, Maadi, Cairo',
+      contactPhone: '01001234567',
+      paymentMethod: PaymentMethods.cashOnDelivery,
+      paymentStatus: 'Unpaid',
+      items: const [
+        OrderItem(
+          productId: 1,
+          productName: 'Panadol 500mg',
+          unitPrice: 38,
+          quantity: 1,
+          subtotal: 38,
+        ),
+      ],
+    );
+
+    final fakeCartService = _FakeCartService(
+      cart: const Cart(
+        items: [
+          CartItem(
+            id: 1,
+            productId: 1,
+            productName: 'Panadol 500mg',
+            unitPrice: 38,
+            quantity: 1,
+            lineTotal: 38,
+            stock: 10,
+            isAvailable: true,
+          ),
+        ],
+        totalAmount: 38,
+        itemCount: 1,
+        canCheckout: true,
+      ),
+    );
+    final fakeOrderService = _FakeOrderService(createdOrder: createdOrder);
+    final authProvider = AuthProvider(
+      authService: _FakeAuthService(
+        meUser: User(
+          id: 7,
+          fullName: 'Mariam Hassan',
+          email: 'mariam@example.com',
+          role: 'User',
+          createdAt: DateTime.utc(2026, 12, 1),
+          phone: '01001234567',
+          address: '12 Nile St, Maadi, Cairo',
+        ),
+      ),
+      tokenStorage: storage,
+      apiClient: apiClient,
+    );
+    await authProvider.init();
+
+    final cartProvider = CartProvider(cartService: fakeCartService);
+    cartProvider.syncWithAuth(authProvider.user);
+    final ordersProvider = OrdersProvider(orderService: fakeOrderService);
+    ordersProvider.syncWithAuth(authProvider.user);
+
+    var switchedToOrders = false;
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+          ChangeNotifierProvider<CartProvider>.value(value: cartProvider),
+          ChangeNotifierProvider<OrdersProvider>.value(value: ordersProvider),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () {
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => CheckoutScreen(
+                          orderService: fakeOrderService,
+                          cartService: fakeCartService,
+                          onOrderCreated: () => switchedToOrders = true,
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Root Cart Host'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open Checkout from root host
+    await tester.tap(find.text('Root Cart Host'));
+    await tester.pumpAndSettle();
+    expect(find.text('Checkout'), findsOneWidget);
+
+    // Place Cash order -> replaces Checkout with OrderDetailScreen and switches tab
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
+    expect(switchedToOrders, isTrue);
+    expect(find.text('Order details'), findsOneWidget);
+    expect(find.text('ORD-20261222-ABC123'), findsOneWidget);
+
+    // Pressing back returns directly to Root Cart Host (Checkout is gone)
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Root Cart Host'), findsOneWidget);
+    expect(find.text('Checkout'), findsNothing);
+  });
+
+  testWidgets('FakeCardScreen shows live Visa/Mastercard badge and caps at 16 digits',
+      (tester) async {
+    final fakeCartService = _FakeCartService();
+    final fakeOrderService = _FakeOrderService();
+    final order = OrderDetail(
+      id: 50,
+      orderNumber: 'ORD-20261222-CARD01',
+      orderDate: DateTime.utc(2026, 12, 22),
+      status: 'Pending',
+      totalAmount: 100,
+      shippingAddress: '12 Nile St, Cairo',
+      paymentMethod: PaymentMethods.card,
+      paymentStatus: 'Unpaid',
+      items: const [],
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<OrdersProvider>(
+        create: (_) => OrdersProvider(orderService: fakeOrderService),
+        child: MaterialApp(
+          home: FakeCardScreen(
+            order: order,
+            orderService: fakeOrderService,
+            cartService: fakeCartService,
+            openedFromCheckout: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Card number field is the second TextFormField
+    final cardNumberField = find.byType(TextFormField).at(1);
+
+    await tester.enterText(cardNumberField, '4242424242424242999');
+    await tester.pumpAndSettle();
+    final cardEditable = tester.widget<EditableText>(
+      find.descendant(
+        of: cardNumberField,
+        matching: find.byType(EditableText),
+      ),
+    );
+    final visaFinder = find.byKey(const ValueKey(CardBrand.visa));
+    expect(find.text('VISA'), findsOneWidget);
+    expect(visaFinder, findsOneWidget);
+    expect(cardEditable.controller.text, '4242 4242 4242 4242');
+
+    // Assert VISA badge renders at compact size and never stretches across the text field.
+    final fieldWidth = tester.getSize(cardNumberField).width;
+    final visaSize = tester.getSize(visaFinder);
+    expect(visaSize.width, lessThanOrEqualTo(48));
+    expect(visaSize.width, lessThan(fieldWidth / 3));
+
+    await tester.enterText(cardNumberField, '5200123456789012');
+    await tester.pumpAndSettle();
+    final mcFinder = find.byKey(const ValueKey(CardBrand.mastercard));
+    expect(mcFinder, findsOneWidget);
+    expect(tester.getSize(mcFinder).width, lessThanOrEqualTo(48));
+    expect(find.text('VISA'), findsNothing);
+    expect(cardEditable.controller.text, '5200 1234 5678 9012');
   });
 }

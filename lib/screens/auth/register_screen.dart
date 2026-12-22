@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_space.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/utils/input_formatters.dart';
 import '../../core/utils/validators.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/app_background.dart';
@@ -147,6 +148,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     keyboardType: TextInputType.phone,
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.telephoneNumber],
+                    inputFormatters: [PhoneInputFormatter()],
                     validator: Validators.optionalPhone,
                     enabled: !_isSubmitting,
                   ),
