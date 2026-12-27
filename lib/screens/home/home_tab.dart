@@ -1032,17 +1032,19 @@ class _PromoBannerSlide extends StatelessWidget {
                     )
                   : const SizedBox.shrink(),
             ),
-            // Dark bottom scrim guarantees readable white title/subtitle over any photo.
+            // Compact bottom-only scrim keeps the top ~56% of the banner photo bright
+            // while ensuring crisp white text legibility across the bottom band.
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.45, 1.0],
+                  stops: const [0.0, 0.56, 0.80, 1.0],
                   colors: [
-                    AppColors.text.withValues(alpha: 0.05),
-                    AppColors.text.withValues(alpha: 0.28),
-                    AppColors.text.withValues(alpha: 0.80),
+                    AppColors.text.withValues(alpha: 0.0),
+                    AppColors.text.withValues(alpha: 0.0),
+                    AppColors.text.withValues(alpha: 0.34),
+                    AppColors.text.withValues(alpha: 0.62),
                   ],
                 ),
               ),
@@ -1061,6 +1063,13 @@ class _PromoBannerSlide extends StatelessWidget {
                           banner.title,
                           style: AppText.heading.copyWith(
                             color: AppColors.surface,
+                            shadows: [
+                              Shadow(
+                                color: AppColors.text.withValues(alpha: 0.45),
+                                offset: const Offset(0, 1),
+                                blurRadius: 4,
+                              ),
+                            ],
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -1070,7 +1079,14 @@ class _PromoBannerSlide extends StatelessWidget {
                           Text(
                             banner.subtitle!,
                             style: AppText.caption.copyWith(
-                              color: AppColors.surface.withValues(alpha: 0.92),
+                              color: AppColors.surface.withValues(alpha: 0.94),
+                              shadows: [
+                                Shadow(
+                                  color: AppColors.text.withValues(alpha: 0.40),
+                                  offset: const Offset(0, 1),
+                                  blurRadius: 3,
+                                ),
+                              ],
                             ),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,

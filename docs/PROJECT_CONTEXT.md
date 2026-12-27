@@ -2,12 +2,12 @@
 
 **Purpose of this file:** a complete record of everything built, decided and explained so far in a long tutoring conversation, written so that **any AI agent (or human) can read it and continue helping this learner correctly**, without having seen the original chat.
 
-**Last updated:** 22 December 2026 (new: Section 20 — Backend Batch 3 complete: `AdminProductDto`, `UpdateVisibilityDto`, `AdminSummaryDto`, `GET /api/admin/products`, `GET /api/admin/products/low-stock`, `PUT /api/admin/products/{id}/visibility`, `POST /api/admin/orders/{id}/cancel`, `GET /api/admin/summary`, plus hidden-product edit fix in `ProductService.UpdateAsync`; and Flutter Milestone F3b + UX polish complete on S24 Ultra. All in-place code blocks in Sections 7.2, 14.1, and 15.1 are synced to the latest code.)
+**Last updated:** 27 December 2026 (new: Section 21 — Flutter Milestone F4 complete [Admin Dashboard, Orders, Products, Low Stock, Users, Categories], Unified Keyboard-Aware Collapsible Auth Header + Pinned CTA Bar, Step 1A/1B Shared Admin Image Upload [`POST /api/admin/uploads`, `IFileStorageService`, `LocalFileStorageService`, `image_picker`, `AdminImagePicker`, safe Dio `FormData` 401 retry], and Step 2A/2B Admin-Managed Home Banners [`IbnSinaBanners.sql`, `Banners` table, `GET /api/Banners`, `/api/admin/banners` CRUD + visibility, live tappable `HomeTab` carousel, `AdminBannersScreen` + `AdminBannerFormScreen`]. All in-place code blocks in Sections 7.2, 14.1, and 15.1 are synced to the latest code.)
 
 **How to use it (for an AI agent):**
 1. Read **Section 1** first. It describes the learner and *how* they must be taught. Ignoring it will frustrate them.
 2. Read **Section 2** for the big picture and the current status.
-3. The active work is the **Ibn Sina API (Sections 7, 14, 15, 17, 18, 19, 20)** and the **Flutter Android app (Sections 16, 19.2, 20.2)**. Section 16 also **corrects earlier assumptions** (customers are individuals, not pharmacies). **All code blocks in 7.2, 14.1, and 15.1 are kept current.** Section 20.4 tells you where the current code of every file in the solution lives.
+3. The active work is the **Ibn Sina API (Sections 7, 14, 15, 17, 18, 19, 20, 21)** and the **Flutter Android app (Sections 16, 19.2, 20.2, 21.2)**. Section 16 also **corrects earlier assumptions** (customers are individuals, not pharmacies). **All code blocks in 7.2, 14.1, and 15.1 are kept current.** Section 21.4 tells you where the current code of every file in the solution lives.
 4. **Section 8** is the roadmap. **Section 10** lists the do's and don'ts for future help.
 
 ---
@@ -33,7 +33,8 @@
 17. Backend Batch 1 (images, stock status, pagination, profile, UTC dates, cart details, demo data, Postman) **(DONE)**
 18. Supervisor Review Refinements (clean JWT claims, ValidationService, Swagger auto-auth, Stock cycle, Admin orders, Saved-address checkout) **(DONE)**
 19. Backend Batch 2 (Payments, Discounts & Concurrency) + Flutter F1–F3a **(DONE)**
-20. Backend Batch 3 (Admin Products, Admin Cancel & Dashboard Summary) + Flutter F3b **(DONE — LATEST)**
+20. Backend Batch 3 (Admin Products, Admin Cancel & Dashboard Summary) + Flutter F3b **(DONE)**
+21. Flutter F4, Keyboard-Aware Auth, Step 1 (Admin Image Uploads) & Step 2 (Admin-Managed Home Banners) **(DONE — LATEST)**
 
 ---
 
@@ -79,24 +80,33 @@
 8. **Backend Batch 2 (21 Dec 2026 — Section 19):** `IbnSinaBatch2.sql`, `PaymentMethods`/`PaymentStatuses`, `Order` payment/phone/`PaymentReference`/`RowVersion`, `IPaymentService`/`FakePaymentService`, `POST /api/Orders/{id}/pay`, refund on cancel, unpaid card shipping guard, COD auto-paid on `Delivered`, `Product.DiscountPrice` + `ProductPricing` + `CartDto.TotalSavings`. Verified in Swagger and pushed to GitHub (`origin/master`).
 9. **Flutter F3b + UX Polish (21–22 Dec 2026 — Section 20.2):** Discount UI (`-XX%` badge, stacked crossed-out price, Cart `"You save"` pill), Checkout (`CashOnDelivery`/`Card`, `saveAddress`, 11-digit phone cap, switch to Orders tab on order creation), `FakeCardScreen` (16-digit card cap, live Visa/Mastercard `CardBrandBadge`, keyboard-friendly top form + sticky frosted bottom CTA), Orders tab + `OrderDetailScreen` (Pay now, Cancel + Refund, per-item Order again), Profile tab + Edit Profile. Verified on S24 Ultra.
 10. **Backend Batch 3 (22 Dec 2026 — Section 20.1):** `AdminProductDto`, `UpdateVisibilityDto`, `AdminSummaryDto` + `OrderStatusCountsDto`, `GET /api/admin/products`, `GET /api/admin/products/low-stock`, `PUT /api/admin/products/{id}/visibility`, `POST /api/admin/orders/{id}/cancel` (shared `CancelLoadedOrderAsync`), `GET /api/admin/summary`, and hidden-product edit fix in `ProductService.UpdateAsync`. Zero SQL changes needed. Verified in Swagger and pushed to GitHub.
+11. **Flutter F4 + Admin Categories + Keyboard-Aware Auth (22–26 Dec 2026 — Section 21.1):** Completed full Admin suite (`AdminShell`, Dashboard, Orders, Products, Low Stock, Users, Categories management) plus pagination `_requestGen` guard. Upgraded unified 2-tab Auth screen (`login_screen.dart`) with a smooth keyboard-aware collapsible blue header (stacked logo/title morphing into a single centered horizontal row aligned with the back button) and a pinned bottom CTA bar (`_PinnedCtaBar`). Verified smooth 120Hz performance in `flutter run --profile` on S24 Ultra.
+12. **Step 1A/1B — Shared Admin Image Upload (26–27 Dec 2026 — Section 21.2):** Added `POST /api/admin/uploads?folder=products|banners` (`UploadResponseDto`, `IFileStorageService`, `LocalFileStorageService` with 5 MB limit, allowlisted folders, extension + magic-byte signature validation, GUID filenames, `AdminUploadsController`). Added `image_picker` (`^1.2.4`) in Flutter, safe `FormData` 401 refresh-retry in `ApiClient`, `413` handling in `ApiException`, reusable `AdminImagePicker` widget (Gallery/Camera with `maxWidth: 1200, imageQuality: 85`, upload overlay, inline error preserving previous image, collapsible manual URL fallback), and integrated it into `AdminProductFormScreen`. Verified on S24 Ultra.
+13. **Step 2A/2B — Admin-Managed Home Banners (27 Dec 2026 — Section 21.3):** Added `Banners` SQL table (`IbnSinaBanners.sql`), `BannerActionTypes`, `Banner`, `BannerDto`, `BannerInputDto`, `IBannerRepository`, `BannerRepository`, `BannerService`, `BannersController` (`GET /api/Banners`), and `AdminBannersController` (`/api/admin/banners` CRUD + visibility toggle). Built `PromoBanner` model, live tappable `HomeTab` carousel (auto-advance when 2+ banners, dark bottom scrim, `Category` filter jump, `Product` detail open with 404 guard, clean collapse when empty/error/searching), `AdminBannersScreen`, `AdminBannerFormScreen` (reusing `AdminImagePicker` with `folder: 'banners'` & `previewAspectRatio: 2.0`), and Dashboard **Home banners** quick action. Verified on S24 Ultra (`flutter analyze`: 0 issues; `flutter test`: 30/30 passed).
 
 ### Current status (important)
 
 | Item | Status |
 |---|---|
-| Solution with 4 projects (`Domain`, `Application`, `Infrastructure`, `IbnSina` API) | **All Backend Batches (B1, B2, B3) COMPLETE.** Built, 0 errors. Clean Architecture intact. Pushed to GitHub (`master`). |
-| Database (`(localdb)\MSSQLLocalDB`, `IbnSinaPharma`) | Schema up to date through `IbnSinaBatch2.sql` (B3 required zero schema changes). Holds original seed data (`IbnSinaDemoData.sql` deliberately postponed). |
+| Solution with 4 projects (`Domain`, `Application`, `Infrastructure`, `IbnSina` API) | **Backend Batches 1–3 + Step 1A (Uploads) + Step 2A (Banners) COMPLETE.** Built, 0 errors. Clean Architecture intact. |
+| Database (`(localdb)\MSSQLLocalDB`, `IbnSinaPharma`) | Schema up to date through `IbnSinaBatch2.sql` + `IbnSinaBanners.sql` (7 tables: `Categories`, `Products`, `Users`, `CartItems`, `Orders`, `OrderItems`, `Banners`). Holds original seed data (`IbnSinaDemoData.sql` deliberately postponed until F5). |
 | Auth & Users (JWT clean claims, rotating refresh tokens, `ValidationService`, profile `GET`/`PUT /api/Auth/me`, Admin role management) | **Done & verified.** |
-| Products & Categories (paged public `GET`, `ImageUrl`, `StockStatus`, `DiscountPrice` + `ProductPricing`, Admin-only writes incl. editing hidden products, `GET /api/admin/products`, `GET /api/admin/products/low-stock`, `PUT /api/admin/products/{id}/stock`, `PUT /api/admin/products/{id}/visibility`) | **Done & verified.** |
+| Products, Categories & Uploads (paged public `GET`, `ImageUrl`, `StockStatus`, `DiscountPrice` + `ProductPricing`, Admin-only writes incl. editing hidden products, `GET /api/admin/products`, `GET /api/admin/products/low-stock`, `PUT /api/admin/products/{id}/stock`, `PUT /api/admin/products/{id}/visibility`, `POST /api/admin/uploads`) | **Done & verified.** |
+| Home Banners (`GET /api/Banners` public active sorted; `/api/admin/banners` full CRUD + visibility toggle, `None`/`Category`/`Product` action validation) | **Done & verified.** |
 | Cart (scoped CRUD, discounted `unitPrice`/`originalUnitPrice`/`discountPercent`, `totalSavings`, `imageUrl`, `stock`, `isAvailable`, `itemCount`, `canCheckout`) | **Done & verified.** |
 | Orders & Admin Summary (transactional checkout with `SaveAddress`, `ContactPhone`, `PaymentMethod`, discounted price snapshot, `POST /{id}/pay`, customer & admin `cancel` with stock restore & refund, `Orders.RowVersion` 409 safety, Admin list/detail & forward-only status with COD auto-paid & unpaid-card guard, `GET /api/admin/summary`) | **Done & verified.** |
 | Swagger Auto-Authorize (`swagger-auto-auth.js` + `EnablePersistAuthorization`) | **Done & verified.** |
-| Flutter Android App (`ibnsina_app`, separate Git repo) | **F1, F2, F3a, Part A & F3b (+ UX polish) done & verified on S24 Ultra.** Currently building **Milestone F4 (Admin)** in Antigravity. |
+| Flutter Android App (`ibnsina_app`, separate Git repo) | **F1, F2, F3a, Part A, F3b, F4, Keyboard-Aware Auth, Step 1B (Product Photo Upload) & Step 2B (Live Home Banners + Admin Banners) DONE & verified on S24 Ultra.** (`flutter analyze`: 0 issues; `flutter test`: 30/30 passed; zero hardcoded `Colors.*`). Ready for **Milestone F5 (Final Polish)**. |
 
 **Next immediate tasks:**
-1. Complete and verify **Flutter Milestone F4 (Admin Screens)** in Antigravity on S24 Ultra.
-2. Complete **Flutter Milestone F5 (Polish, real slider/onboarding images, offline fonts, README, hosting decision, demo script)**.
-3. Optionally load `IbnSinaDemoData.sql` and update Postman collection with B2/B3 tests.
+1. Execute **Milestone F5 (Final Polish)**:
+   - Load clean demo catalog (`IbnSinaDemoData.sql` + master `IbnSinaFullSetup.sql`) and product photos.
+   - Add real graphics for Onboarding screens and Home promo banners.
+   - Bundle offline static Nunito `.ttf` fonts (`GoogleFonts.config.allowRuntimeFetching = false`).
+   - Add `--dart-define=API_BASE_URL=...` support in `ApiConfig` for clean dev/release switching.
+   - Optional free live hosting on **MonsterASP.NET** + standalone release APK (`flutter build apk --release`).
+   - Final QA pass, `README.md` with S24 Ultra screenshots, and 3-minute demo script.
+2. *(Long-term future work)* Production multi-branch pharmacy ERP-integrated version — full architecture, security hardening, ERP read-only sync, and accounting reconciliation plan saved separately in `pharmacy_production_blueprint.md`.
 
 ---
 
@@ -108,10 +118,10 @@
   - `IbnSina` (API): `Microsoft.AspNetCore.Authentication.JwtBearer` 7.x, `Swashbuckle.AspNetCore` 6.x.
   - `Application` and `Domain`: zero NuGet packages.
 - **Database:** SQL Server LocalDB `(localdb)\MSSQLLocalDB`, database `IbnSinaPharma`.
-- **Static files (`wwwroot`):** `IbnSina/wwwroot/images/products/` for product photos and `IbnSina/wwwroot/swagger-auto-auth.js` for Swagger dev auto-auth. Served via `app.UseStaticFiles()`.
+- **Static files (`wwwroot`):** `IbnSina/wwwroot/images/products/` (product photos), `IbnSina/wwwroot/images/banners/` (banner graphics), and `IbnSina/wwwroot/swagger-auto-auth.js` (Swagger dev auto-auth). Served via `app.UseStaticFiles()`.
 - **Secrets:** `Jwt:Key` (32+ chars) stored in **.NET User Secrets** (`secrets.json`), never committed to GitHub. `appsettings.json` holds `"Key": "SET-THIS-IN-USER-SECRETS"`.
-- **Phase 2 stack (active):** Flutter (Android, portrait, English UI), `dio`, `flutter_secure_storage`, `shared_preferences`, `provider`, `google_fonts`, `intl`. Pragmatic MVVM with `Provider`.
-- **Exact solution namespaces:** `Domain.Entities`, `Domain.Constants`, `Application.DTOs`, `Application.Interfaces`, `Application.Services`, `Application.Settings`, `Infrastructure.Auth`, `Infrastructure.Data`, `Infrastructure.Payments`, `Infrastructure.Repositories`, `IbnSina.Controllers`, `IbnSina.Extensions`.
+- **Phase 2 stack (active):** Flutter (Android, portrait, English UI), `dio`, `flutter_secure_storage`, `shared_preferences`, `provider`, `google_fonts`, `intl`, `image_picker` (`^1.2.4`). Pragmatic MVVM with `Provider`.
+- **Exact solution namespaces:** `Domain.Entities`, `Domain.Constants`, `Application.DTOs`, `Application.Interfaces`, `Application.Services`, `Application.Settings`, `Infrastructure.Auth`, `Infrastructure.Data`, `Infrastructure.Payments`, `Infrastructure.Repositories`, `Infrastructure.Storage`, `IbnSina.Controllers`, `IbnSina.Extensions`.
 
 ---
 
@@ -148,9 +158,9 @@ IbnSina (API)  ------>  Application  ------>  Domain
 ```
 *(API also references `Domain` for `Domain.Constants.Roles`.)*
 
-### 7.2 Current full code — Domain, Products, Categories & Admin Summary
+### 7.2 Current full code — Domain, Products, Categories, Banners, Uploads & Admin Summary
 
-*(All files below are synced to 22 December 2026 — Batch 3.)*
+*(All files below are synced to 27 December 2026 — Batch 3 + Step 1A + Step 2A.)*
 
 #### `Domain/Entities/Category.cs`
 ```csharp
@@ -182,6 +192,45 @@ public class Product
     public bool IsActive { get; set; }
     public string? ImageUrl { get; set; }
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
+}
+```
+
+#### `Domain/Constants/BannerActionTypes.cs`
+```csharp
+namespace Domain.Constants;
+
+public static class BannerActionTypes
+{
+    public const string None = "None";
+    public const string Category = "Category";
+    public const string Product = "Product";
+
+    public static bool IsValid(string actionType)
+    {
+        return actionType == None
+            || actionType == Category
+            || actionType == Product;
+    }
+}
+```
+
+#### `Domain/Entities/Banner.cs`
+```csharp
+using Domain.Constants;
+
+namespace Domain.Entities;
+
+public class Banner
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = "";
+    public string? Subtitle { get; set; }
+    public string ImageUrl { get; set; } = "";
+    public string ActionType { get; set; } = BannerActionTypes.None;
+    public int? TargetId { get; set; }
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 ```
 
@@ -223,6 +272,76 @@ public class InventorySettings
 namespace Application.DTOs;
 
 public record PagedResult<T>(List<T> Items, int Total, int Page, int PageSize);
+```
+
+#### `Application/DTOs/UploadResponseDto.cs`
+```csharp
+namespace Application.DTOs;
+
+public record UploadResponseDto(string Url);
+```
+
+#### `Application/DTOs/BannerDto.cs`
+```csharp
+using Domain.Entities;
+
+namespace Application.DTOs;
+
+public record BannerDto(
+    int Id,
+    string Title,
+    string? Subtitle,
+    string ImageUrl,
+    string ActionType,
+    int? TargetId,
+    int SortOrder,
+    bool IsActive)
+{
+    public static BannerDto From(Banner banner)
+    {
+        return new BannerDto(
+            banner.Id,
+            banner.Title,
+            banner.Subtitle,
+            banner.ImageUrl,
+            banner.ActionType,
+            banner.TargetId,
+            banner.SortOrder,
+            banner.IsActive);
+    }
+}
+```
+
+#### `Application/DTOs/BannerInputDto.cs`
+```csharp
+using System.ComponentModel.DataAnnotations;
+using Domain.Constants;
+
+namespace Application.DTOs;
+
+public class BannerInputDto
+{
+    [Required]
+    [StringLength(100)]
+    public string Title { get; set; } = "";
+
+    [StringLength(200)]
+    public string? Subtitle { get; set; }
+
+    [Required]
+    [StringLength(500)]
+    public string ImageUrl { get; set; } = "";
+
+    [StringLength(20)]
+    public string ActionType { get; set; } = BannerActionTypes.None;
+
+    public int? TargetId { get; set; }
+
+    [Range(0, 1000)]
+    public int SortOrder { get; set; }
+
+    public bool IsActive { get; set; } = true;
+}
 ```
 
 #### `Application/DTOs/ProductListItemDto.cs`
@@ -405,6 +524,33 @@ public class CategoryInputDto
 }
 ```
 
+#### `Application/Interfaces/IFileStorageService.cs`
+```csharp
+namespace Application.Interfaces;
+
+public interface IFileStorageService
+{
+    Task<string> SaveImageAsync(Stream fileStream, string fileName, long fileSize, string folder);
+}
+```
+
+#### `Application/Interfaces/IBannerRepository.cs`
+```csharp
+using Domain.Entities;
+
+namespace Application.Interfaces;
+
+public interface IBannerRepository
+{
+    Task<List<Banner>> GetActiveAsync();
+    Task<List<Banner>> GetAllAsync();
+    Task<Banner?> GetByIdAsync(int id);
+    Task AddAsync(Banner banner);
+    Task DeleteAsync(Banner banner);
+    Task SaveChangesAsync();
+}
+```
+
 #### `Application/Interfaces/IProductRepository.cs`
 ```csharp
 using Application.DTOs;
@@ -547,6 +693,149 @@ public static class ProductPricing
 
         if (discountPrice.Value >= price)
             throw new ArgumentException("Discount price must be less than the regular price.");
+    }
+}
+```
+
+#### `Application/Services/BannerService.cs`
+```csharp
+using Application.DTOs;
+using Application.Interfaces;
+using Domain.Constants;
+using Domain.Entities;
+
+namespace Application.Services;
+
+public class BannerService
+{
+    private readonly IBannerRepository _bannerRepository;
+    private readonly ICategoryRepository _categoryRepository;
+    private readonly IProductRepository _productRepository;
+    private readonly ValidationService _validationService;
+
+    public BannerService(
+        IBannerRepository bannerRepository,
+        ICategoryRepository categoryRepository,
+        IProductRepository productRepository,
+        ValidationService validationService)
+    {
+        _bannerRepository = bannerRepository;
+        _categoryRepository = categoryRepository;
+        _productRepository = productRepository;
+        _validationService = validationService;
+    }
+
+    public async Task<List<BannerDto>> GetActiveAsync()
+    {
+        List<Banner> banners = await _bannerRepository.GetActiveAsync();
+        return banners.Select(BannerDto.From).ToList();
+    }
+
+    public async Task<List<BannerDto>> GetAllForAdminAsync()
+    {
+        List<Banner> banners = await _bannerRepository.GetAllAsync();
+        return banners.Select(BannerDto.From).ToList();
+    }
+
+    public async Task<BannerDto?> GetByIdAsync(int id)
+    {
+        Banner? banner = await _bannerRepository.GetByIdAsync(id);
+        return banner == null ? null : BannerDto.From(banner);
+    }
+
+    public async Task<BannerDto> CreateAsync(BannerInputDto input)
+    {
+        (string cleanImageUrl, string actionType, int? targetId) = await ValidateInputAsync(input);
+
+        Banner banner = new Banner
+        {
+            Title = input.Title.Trim(),
+            Subtitle = string.IsNullOrWhiteSpace(input.Subtitle) ? null : input.Subtitle.Trim(),
+            ImageUrl = cleanImageUrl,
+            ActionType = actionType,
+            TargetId = targetId,
+            SortOrder = input.SortOrder,
+            IsActive = input.IsActive
+        };
+
+        await _bannerRepository.AddAsync(banner);
+        return BannerDto.From(banner);
+    }
+
+    public async Task<BannerDto?> UpdateAsync(int id, BannerInputDto input)
+    {
+        Banner? banner = await _bannerRepository.GetByIdAsync(id);
+        if (banner == null)
+            return null;
+
+        (string cleanImageUrl, string actionType, int? targetId) = await ValidateInputAsync(input);
+
+        banner.Title = input.Title.Trim();
+        banner.Subtitle = string.IsNullOrWhiteSpace(input.Subtitle) ? null : input.Subtitle.Trim();
+        banner.ImageUrl = cleanImageUrl;
+        banner.ActionType = actionType;
+        banner.TargetId = targetId;
+        banner.SortOrder = input.SortOrder;
+        banner.IsActive = input.IsActive;
+
+        await _bannerRepository.SaveChangesAsync();
+        return BannerDto.From(banner);
+    }
+
+    public async Task<BannerDto?> UpdateVisibilityAsync(int id, bool isActive)
+    {
+        Banner? banner = await _bannerRepository.GetByIdAsync(id);
+        if (banner == null)
+            return null;
+
+        banner.IsActive = isActive;
+        await _bannerRepository.SaveChangesAsync();
+        return BannerDto.From(banner);
+    }
+
+    public async Task<bool> DeleteAsync(int id)
+    {
+        Banner? banner = await _bannerRepository.GetByIdAsync(id);
+        if (banner == null)
+            return false;
+
+        await _bannerRepository.DeleteAsync(banner);
+        return true;
+    }
+
+    private async Task<(string ImageUrl, string ActionType, int? TargetId)> ValidateInputAsync(BannerInputDto input)
+    {
+        string? imageUrl = _validationService.CleanImageUrl(input.ImageUrl);
+        if (string.IsNullOrWhiteSpace(imageUrl))
+            throw new ArgumentException("Please choose a banner image.");
+
+        string actionType = string.IsNullOrWhiteSpace(input.ActionType)
+            ? BannerActionTypes.None
+            : input.ActionType.Trim();
+
+        if (!BannerActionTypes.IsValid(actionType))
+            throw new ArgumentException("ActionType must be None, Category, or Product.");
+
+        if (actionType == BannerActionTypes.None)
+            return (imageUrl, actionType, null);
+
+        if (!input.TargetId.HasValue || input.TargetId.Value <= 0)
+            throw new ArgumentException($"Please select a valid {actionType.ToLowerInvariant()} target.");
+
+        if (actionType == BannerActionTypes.Category)
+        {
+            Category? category = await _categoryRepository.GetByIdAsync(input.TargetId.Value);
+            if (category == null)
+                throw new ArgumentException("The selected category does not exist.");
+        }
+        else if (actionType == BannerActionTypes.Product)
+        {
+            Product? product = await _productRepository.GetByIdAsync(input.TargetId.Value);
+            if (product == null)
+                throw new ArgumentException("The selected product does not exist.");
+        }
+
+        return (imageUrl, actionType, input.TargetId.Value);
     }
 }
 ```
@@ -870,6 +1159,177 @@ public class AdminSummaryService
 }
 ```
 
+#### `Infrastructure/Storage/LocalFileStorageService.cs`
+```csharp
+using Application.Interfaces;
+
+namespace Infrastructure.Storage;
+
+public class LocalFileStorageService : IFileStorageService
+{
+    private const long MaxFileBytes = 5 * 1024 * 1024; // 5 MB
+
+    private static readonly HashSet<string> AllowedFolders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "products",
+        "banners"
+    };
+
+    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".webp"
+    };
+
+    private readonly string _webRootPath;
+
+    public LocalFileStorageService(string webRootPath)
+    {
+        _webRootPath = webRootPath;
+    }
+
+    public async Task<string> SaveImageAsync(Stream fileStream, string fileName, long fileSize, string folder)
+    {
+        string cleanFolder = (folder ?? "").Trim().ToLowerInvariant();
+        if (!AllowedFolders.Contains(cleanFolder))
+            throw new ArgumentException("Folder must be products or banners.");
+
+        if (fileSize <= 0)
+            throw new ArgumentException("Please choose an image file.");
+
+        if (fileSize > MaxFileBytes)
+            throw new ArgumentException("Image must be 5 MB or smaller.");
+
+        string extension = Path.GetExtension(fileName ?? "").ToLowerInvariant();
+        if (!AllowedExtensions.Contains(extension))
+            throw new ArgumentException("Only JPG, PNG, and WebP images are allowed.");
+
+        byte[] header = new byte[12];
+        int bytesRead = 0;
+
+        while (bytesRead < header.Length)
+        {
+            int read = await fileStream.ReadAsync(header.AsMemory(bytesRead, header.Length - bytesRead));
+            if (read == 0)
+                break;
+
+            bytesRead += read;
+        }
+
+        if (!HasValidImageSignature(extension, header, bytesRead))
+            throw new ArgumentException("The uploaded file is not a valid JPG, PNG, or WebP image.");
+
+        string targetFolder = Path.Combine(_webRootPath, "images", cleanFolder);
+        Directory.CreateDirectory(targetFolder);
+
+        string safeFileName = $"{Guid.NewGuid():N}{extension}";
+        string fullPath = Path.Combine(targetFolder, safeFileName);
+
+        await using FileStream output = File.Create(fullPath);
+        await output.WriteAsync(header.AsMemory(0, bytesRead));
+        await fileStream.CopyToAsync(output);
+
+        return $"/images/{cleanFolder}/{safeFileName}";
+    }
+
+    private static bool HasValidImageSignature(string extension, byte[] header, int bytesRead)
+    {
+        if (extension is ".jpg" or ".jpeg")
+        {
+            return bytesRead >= 3
+                && header[0] == 0xFF
+                && header[1] == 0xD8
+                && header[2] == 0xFF;
+        }
+
+        if (extension == ".png")
+        {
+            return bytesRead >= 8
+                && header[0] == 0x89
+                && header[1] == 0x50
+                && header[2] == 0x4E
+                && header[3] == 0x47
+                && header[4] == 0x0D
+                && header[5] == 0x0A
+                && header[6] == 0x1A
+                && header[7] == 0x0A;
+        }
+
+        if (extension == ".webp")
+        {
+            return bytesRead >= 12
+                && header[0] == 0x52 && header[1] == 0x49 && header[2] == 0x46 && header[3] == 0x46
+                && header[8] == 0x57 && header[9] == 0x45 && header[10] == 0x42 && header[11] == 0x50;
+        }
+
+        return false;
+    }
+}
+```
+
+#### `Infrastructure/Repositories/BannerRepository.cs`
+```csharp
+using Application.Interfaces;
+using Domain.Entities;
+using Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Infrastructure.Repositories;
+
+public class BannerRepository : IBannerRepository
+{
+    private readonly AppDbContext _context;
+
+    public BannerRepository(AppDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<List<Banner>> GetActiveAsync()
+    {
+        return await _context.Banners
+            .AsNoTracking()
+            .Where(b => b.IsActive)
+            .OrderBy(b => b.SortOrder)
+            .ThenBy(b => b.Id)
+            .ToListAsync();
+    }
+
+    public async Task<List<Banner>> GetAllAsync()
+    {
+        return await _context.Banners
+            .AsNoTracking()
+            .OrderBy(b => b.SortOrder)
+            .ThenBy(b => b.Id)
+            .ToListAsync();
+    }
+
+    public async Task<Banner?> GetByIdAsync(int id)
+    {
+        return await _context.Banners.FirstOrDefaultAsync(b => b.Id == id);
+    }
+
+    public async Task AddAsync(Banner banner)
+    {
+        _context.Banners.Add(banner);
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task DeleteAsync(Banner banner)
+    {
+        _context.Banners.Remove(banner);
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task SaveChangesAsync()
+    {
+        await _context.SaveChangesAsync();
+    }
+}
+```
+
 #### `Infrastructure/Repositories/ProductRepository.cs`
 ```csharp
 using Application.DTOs;
@@ -1133,6 +1593,200 @@ public class AdminSummaryRepository : IAdminSummaryRepository
             customerCount,
             new OrderStatusCountsDto(pending, shipped, delivered, cancelled),
             recentOrders);
+    }
+}
+```
+
+#### `IbnSina/Controllers/AdminUploadsController.cs`
+```csharp
+using Application.DTOs;
+using Application.Interfaces;
+using Domain.Constants;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace IbnSina.Controllers;
+
+[ApiController]
+[Route("api/admin/uploads")]
+[Authorize(Roles = Roles.Admin)]
+public class AdminUploadsController : ControllerBase
+{
+    private readonly IFileStorageService _fileStorageService;
+
+    public AdminUploadsController(IFileStorageService fileStorageService)
+    {
+        _fileStorageService = fileStorageService;
+    }
+
+    [HttpPost]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [ProducesResponseType(typeof(UploadResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<UploadResponseDto>> Upload(
+        IFormFile? file,
+        [FromQuery] string folder = "products")
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { message = "Please choose an image file." });
+
+        try
+        {
+            await using Stream stream = file.OpenReadStream();
+            string url = await _fileStorageService.SaveImageAsync(stream, file.FileName, file.Length, folder);
+            return Created(url, new UploadResponseDto(url));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+}
+```
+
+#### `IbnSina/Controllers/BannersController.cs`
+```csharp
+using Application.DTOs;
+using Application.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace IbnSina.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class BannersController : ControllerBase
+{
+    private readonly BannerService _bannerService;
+
+    public BannersController(BannerService bannerService)
+    {
+        _bannerService = bannerService;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<List<BannerDto>>> GetActive()
+    {
+        var banners = await _bannerService.GetActiveAsync();
+        return Ok(banners);
+    }
+}
+```
+
+#### `IbnSina/Controllers/AdminBannersController.cs`
+```csharp
+using Application.DTOs;
+using Application.Services;
+using Domain.Constants;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace IbnSina.Controllers;
+
+[ApiController]
+[Route("api/admin/banners")]
+[Authorize(Roles = Roles.Admin)]
+public class AdminBannersController : ControllerBase
+{
+    private readonly BannerService _bannerService;
+
+    public AdminBannersController(BannerService bannerService)
+    {
+        _bannerService = bannerService;
+    }
+
+    [HttpGet]
+    [ProducesResponseType(typeof(List<BannerDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<List<BannerDto>>> GetAll()
+    {
+        var banners = await _bannerService.GetAllForAdminAsync();
+        return Ok(banners);
+    }
+
+    [HttpGet("{id}")]
+    [ProducesResponseType(typeof(BannerDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<BannerDto>> GetById(int id)
+    {
+        var banner = await _bannerService.GetByIdAsync(id);
+        if (banner == null)
+            return NotFound(new { message = "Banner not found." });
+
+        return Ok(banner);
+    }
+
+    [HttpPost]
+    [ProducesResponseType(typeof(BannerDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<BannerDto>> Create(BannerInputDto input)
+    {
+        try
+        {
+            var created = await _bannerService.CreateAsync(input);
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPut("{id}")]
+    [ProducesResponseType(typeof(BannerDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<BannerDto>> Update(int id, BannerInputDto input)
+    {
+        try
+        {
+            var updated = await _bannerService.UpdateAsync(id, input);
+            if (updated == null)
+                return NotFound(new { message = "Banner not found." });
+
+            return Ok(updated);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPut("{id}/visibility")]
+    [ProducesResponseType(typeof(BannerDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<BannerDto>> UpdateVisibility(int id, UpdateVisibilityDto input)
+    {
+        var updated = await _bannerService.UpdateVisibilityAsync(id, input.IsActive);
+        if (updated == null)
+            return NotFound(new { message = "Banner not found." });
+
+        return Ok(updated);
+    }
+
+    [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(int id)
+    {
+        bool deleted = await _bannerService.DeleteAsync(id);
+        if (!deleted)
+            return NotFound(new { message = "Banner not found." });
+
+        return NoContent();
     }
 }
 ```
@@ -1499,8 +2153,11 @@ Active roadmap follows `docs/PLAN.md`:
 - **B2 (Payments, Discounts, `RowVersion`):** **DONE**
 - **Flutter F3b (+ UX Polish):** **DONE**
 - **B3 (Admin Products, Visibility, Low-Stock, Admin Cancel, Dashboard Summary):** **DONE**
-- **Flutter F4 (Admin — In Progress):** Dashboard, Orders, Products (incl. discount price & show/hide), Low Stock, Users, Switch to shopping.
-- **Flutter F5 (Next):** Polish (real slider/onboarding images, offline Nunito fonts, README, screenshots, hosting decision, demo script).
+- **Flutter F4 (Admin Screens + Categories + Keyboard-Aware Auth):** **DONE**
+- **Step 1A/1B (Shared Admin Image Upload + Product Photo Picker):** **DONE**
+- **Step 2A/2B (Admin-Managed Tappable Home Banners):** **DONE**
+- **Flutter F5 (Next):** Polish (load `IbnSinaDemoData.sql` + `IbnSinaFullSetup.sql`, real product/onboarding/banner graphics, offline static Nunito `.ttf` fonts, `--dart-define=API_BASE_URL=...`, optional free live hosting on MonsterASP.NET + standalone release APK, `README.md` with S24 Ultra screenshots, and 3-minute demo script).
+- **Future Production Blueprint (Post-Internship):** `pharmacy_production_blueprint.md` documents the full plan for evolving this codebase into a real multi-branch pharmacy app (`.NET 10` LTS upgrade, `BranchAdmin` role, `Branches` + `BranchProducts` tables, FCM push alerts, rate limiting + 2FA + instant demotion revocation, curated allowlist + barcode read-only ERP sync, and ERP invoice-discount reconciliation).
 
 ---
 
@@ -1510,8 +2167,11 @@ Active roadmap follows `docs/PLAN.md`:
 - **API refuses to start (`Jwt:Key is missing...`):** Set `{ "Jwt:Key": "<32+ chars>" }` in User Secrets.
 - **`401` after changing a user's role in SQL:** The role is inside the JWT. Log in again to get a fresh token.
 - **`400` on register password:** `ValidationService` requires 8–100 chars with at least 1 uppercase, 1 lowercase, 1 digit, and 1 special character (e.g. `Passw0rd!`).
-- **Phone cannot reach local API:** Re-run `adb reverse tcp:5055 tcp:5055` (USB wiggles drop port forwarding). Use the plain `http` launch profile (`UseHttpsRedirection()` is disabled in Development).
+- **Phone cannot reach local API:** Re-run `adb reverse tcp:5055 tcp:5055` and confirm with `adb reverse --list` (USB wiggles drop port forwarding). Use the plain `http` launch profile (`UseHttpsRedirection()` is disabled in Development).
+- **Animations look laggy/stuttery on S24 Ultra 120Hz in `flutter run`:** Plain `flutter run` uses Debug JIT mode. Run `flutter run --profile` (AOT compiled) to verify true production smoothness.
 - **Swagger auto-auth not firing:** Hard-refresh Swagger (**Ctrl + Shift + R**) so the browser loads `/swagger-auto-auth.js`.
+- **`413 Payload Too Large` on image upload:** Kestrel rejects files over 6 MB before the controller runs (no JSON body). Handled explicitly in Flutter's `ApiException` with a friendly message.
+- **`wwwroot` on fresh server deploy:** Ensure `wwwroot/` exists at startup (e.g., contains `swagger-auto-auth.js` or a placeholder) so `app.UseStaticFiles()` initializes properly, and keep *"Remove additional files at destination"* unchecked in Visual Studio Publish so uploaded photos aren't wiped.
 - **`DBCC CHECKIDENT (..., RESEED, 0)` on an empty table:** Gives Id `0` on the first insert. Use conditional reseed before running `IbnSinaDemoData.sql`.
 
 ---
@@ -1529,21 +2189,22 @@ Active roadmap follows `docs/PLAN.md`:
 
 ## 11. Glossary
 
-Standard terms established across Sessions 9–12 and Phase 2: REST, DTO, Entity, Repository, Service, Controller, DI (`AddScoped`/`AddSingleton`), EF Core (`DbContext`, `AsNoTracking`, Value Converters), Soft Delete, JWT (`sub`, `email`, `name`, `role`, `jti`), Refresh Token Rotation, BCrypt, User Secrets, Transaction, Optimistic Concurrency (`RowVersion` → `409`), IDOR (`404`), `PagedResult`, `StockStatus`, `wwwroot` static files, CHECK constraints, `IPaymentService`, `ProductPricing`, `AdminSummaryDto`.
+Standard terms established across Sessions 9–12 and Phase 2: REST, DTO, Entity, Repository, Service, Controller, DI (`AddScoped`/`AddSingleton`), EF Core (`DbContext`, `AsNoTracking`, Value Converters), Soft Delete, JWT (`sub`, `email`, `name`, `role`, `jti`), Refresh Token Rotation, BCrypt, User Secrets, Transaction, Optimistic Concurrency (`RowVersion` → `409`), IDOR (`404`), `PagedResult`, `StockStatus`, `wwwroot` static files, CHECK constraints, `IPaymentService`, `ProductPricing`, `AdminSummaryDto`, `IFileStorageService`, magic-byte validation, multipart `FormData` 401 retry, `flutter run --profile` (AOT vs JIT).
 
 ---
 
 ## 12. Reference material created during the chat
 
-- `IbnSinaDatabase.sql`, `IbnSinaUsersAndCart.sql`, `IbnSinaOrders.sql`, `IbnSinaBatch1.sql`, `IbnSinaBatch2.sql`, `IbnSinaDemoData.sql` (not yet run).
-- `IbnSina.postman_collection.json` (36 requests) & `IbnSina.postman_environment.json`.
-- `docs/PLAN.md` & `docs/design_system.html` (v4).
+- SQL scripts: `IbnSinaDatabase.sql`, `IbnSinaUsersAndCart.sql`, `IbnSinaOrders.sql`, `IbnSinaBatch1.sql`, `IbnSinaBatch2.sql`, `IbnSinaBanners.sql`, `IbnSinaDemoData.sql` (not yet run).
+- Postman: `IbnSina.postman_collection.json` (36 requests) & `IbnSina.postman_environment.json`.
+- Flutter docs & previews: `docs/PLAN.md`, `docs/design_system.html` (v4), `docs/auth_keyboard_preview.html`.
+- Future production reference: `pharmacy_production_blueprint.md`.
 
 ---
 
 ## 13. Session 2 PDF (course "Session 10"): database schema notes
 
-Database `IbnSinaPharma` on `(localdb)\MSSQLLocalDB`. Tables: `Categories`, `Products`, `Users`, `CartItems`, `Orders`, `OrderItems`. PascalCase columns matching EF Core entities directly.
+Database `IbnSinaPharma` on `(localdb)\MSSQLLocalDB`. Tables (7): `Categories`, `Products`, `Users`, `CartItems`, `Orders`, `OrderItems`, `Banners`. PascalCase columns matching EF Core entities directly.
 
 ---
 
@@ -1551,7 +2212,7 @@ Database `IbnSinaPharma` on `(localdb)\MSSQLLocalDB`. Tables: `Categories`, `Pro
 
 ### 14.1 Current full code — Auth, Users, Cart, Infrastructure & API Wiring
 
-*(All files below are synced to 22 December 2026 — Batch 3.)*
+*(All files below are synced to 27 December 2026 — Batch 3 + Step 1A + Step 2A.)*
 
 #### `Domain/Constants/Roles.cs`
 ```csharp
@@ -2263,6 +2924,7 @@ public class AppDbContext : DbContext
     public DbSet<CartItem> CartItems => Set<CartItem>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<Banner> Banners => Set<Banner>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -2765,6 +3427,7 @@ using Infrastructure.Auth;
 using Infrastructure.Data;
 using Infrastructure.Payments;
 using Infrastructure.Repositories;
+using Infrastructure.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
@@ -2815,6 +3478,7 @@ builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"))
 
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
+builder.Services.AddScoped<IBannerRepository, BannerRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ICartRepository, CartRepository>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
@@ -2828,9 +3492,16 @@ builder.Services.AddSingleton(new InventorySettings
     LowStockThreshold = builder.Configuration.GetValue<int>("Inventory:LowStockThreshold", 20)
 });
 
+string webRootPath = builder.Environment.WebRootPath
+    ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
+
+builder.Services.AddSingleton<IFileStorageService>(
+    new LocalFileStorageService(webRootPath));
+
 builder.Services.AddSingleton<ValidationService>();
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<CategoryService>();
+builder.Services.AddScoped<BannerService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<CartService>();
@@ -2903,7 +3574,7 @@ app.Run();
 
 ### 15.1 Current full code — Orders & Payments (Customer + Admin)
 
-*(All files below are synced to 22 December 2026 — Batch 3.)*
+*(All files below are synced to 27 December 2026.)*
 
 #### `Domain/Constants/OrderStatus.cs`
 ```csharp
@@ -3982,21 +4653,21 @@ public class AdminOrdersController : ControllerBase
 
 ## 16. Phase 2: the IbnSina Pharma Android app (Flutter plan) & Design System
 
-- **Owner's source of truth:** `docs/PLAN.md` (Android portrait, English UI, EGP currency, individual customers, `provider` + `dio` + `flutter_secure_storage` + `shared_preferences` + `google_fonts` + `intl`).
-- **Visual reference:** `docs/design_system.html` (v4 — semantic colors, Nunito scale, radii 28/20/999, `ambientStrong` and `ambientSoft` washes).
+- **Owner's source of truth:** `docs/PLAN.md` (Android portrait, English UI, EGP currency, individual customers, `provider` + `dio` + `flutter_secure_storage` + `shared_preferences` + `google_fonts` + `intl` + `image_picker`).
+- **Visual reference:** `docs/design_system.html` (v4 — semantic colors, Nunito scale, radii 28/20/999, `ambientStrong` and `ambientSoft` washes) and `docs/auth_keyboard_preview.html` (unified keyboard-aware Auth screen).
 - **Applied Flutter rules:**
   - Fade only the image tile + `+` button on out-of-stock cards (keep text/badge at full opacity for WCAG contrast).
   - Keep `AppColors.accent` (`#0083bf`) for icons/progress only; use `AppColors.primary` (`#00518a`) for text links.
   - Handle both `!item.isAvailable` and `item.quantity > item.stock` in Cart UI.
-  - Frosted Liquid Glass only on floating chrome (`AppBottomNav`, pinned Home search bar, `LoginScreen` card, Product Details floating back button + sticky bottom bar, Checkout/FakeCard sticky bottom bars).
+  - Frosted Liquid Glass only on floating chrome (`AppBottomNav`, pinned Home search bar, Product Details floating back button + sticky bottom bar, Checkout/FakeCard/Admin form sticky bottom bars). Unified Auth screen uses a solid white rounded sheet over a collapsible `AppGradients.primary` header.
 
 ---
 
 ## 17. Backend Batch 1 (B1.1–B1.9) **(DONE)**
 
 All Batch 1 steps (B1.1–B1.9) are complete.
-- **SQL scripts applied in order:** `IbnSinaDatabase.sql` → `IbnSinaUsersAndCart.sql` → `IbnSinaOrders.sql` → `IbnSinaBatch1.sql` → `IbnSinaBatch2.sql`.
-- **`IbnSinaDemoData.sql`:** Written and reviewed (25 non-prescription products, 6 categories, no Antibiotics), **deliberately not run yet**.
+- **SQL scripts applied in order:** `IbnSinaDatabase.sql` → `IbnSinaUsersAndCart.sql` → `IbnSinaOrders.sql` → `IbnSinaBatch1.sql` → `IbnSinaBatch2.sql` → `IbnSinaBanners.sql`.
+- **`IbnSinaDemoData.sql`:** Written and reviewed (25 non-prescription products, 6 categories, no Antibiotics), **deliberately not run yet** (planned for Milestone F5).
 - **Postman:** 36-request collection imported and run green on 14 Dec.
 
 ---
@@ -4023,11 +4694,11 @@ Completed and verified in Swagger: clean JWT claims (`sub`, `email`, `name`, `ro
 - **Architecture:** Pragmatic MVVM with `Provider` (`screens/`, `widgets/`, `providers/`, `services/`, `models/`, `core/`). Separate Git repo from `IbnSinaSolution`. Connects to local backend via `adb reverse tcp:5055 tcp:5055`.
 - **F1 (Done):** Theme tokens, `ApiClient` (single-flight rotating refresh), `TokenStorage`, `AppBackground`, bounce scroll.
 - **F2 (Done):** Onboarding, Login (dual-mode), Register, Splash, session restore/offline recovery, `CustomerShell`, `AdminShell`.
-- **F3a + Part A (Done):** Home (logo row, transparent-header pinned Frosted Liquid Glass search bar, auto-advancing banner, categories, 2-column infinite-scroll grid, skeletons), Product Details (`Hero`, frosted back button & sticky bar), Cart tab + `CartProvider`, floating Frosted Liquid Glass capsule `AppBottomNav` with sliding active pill & haptics, `PopScope` swipe-back to Home, redesigned `AppEmptyState` with quick-jump category chips, custom adaptive app icon, and Android 12+ native splash (`#F3F3F3`).
+- **F3a + Part A (Done):** Home (logo row, transparent-header pinned Frosted Liquid Glass search bar, banner, categories, 2-column infinite-scroll grid, skeletons), Product Details (`Hero`, frosted back button & sticky bar), Cart tab + `CartProvider`, floating Frosted Liquid Glass capsule `AppBottomNav` with sliding active pill & haptics, `PopScope` swipe-back to Home, redesigned `AppEmptyState` with quick-jump category chips, custom adaptive app icon, and Android 12+ native splash (`#F3F3F3`).
 
 ---
 
-## 20. Backend Batch 3 (Admin Products, Cancel & Dashboard Summary) + Flutter F3b (22 December 2026) **(DONE — LATEST)**
+## 20. Backend Batch 3 (Admin Products, Cancel & Dashboard Summary) + Flutter F3b (22 December 2026) **(DONE)**
 
 ### 20.1 Backend Batch 3 (`IbnSinaSolution`) — Verified in Swagger & Pushed to `origin/master`
 
@@ -4044,9 +4715,37 @@ Zero SQL schema changes required.
 - **Discount UI:** Extended `Product` and `Cart` models (`originalPrice`, `discountPercent`, `originalUnitPrice`, `totalSavings`); added `DiscountBadge` (`-XX%` in `AppColors.danger`); updated `ProductCard` (stacked crossed-out original price above red sale price), `ProductDetailScreen`, and `CartTab` (crossed-out line total + `"You save EGP XX.XX"` pill).
 - **Checkout & Fake Card Payment:** Added `CheckoutScreen` (prefilled address/phone, `saveAddress` + `AuthProvider.reloadProfile()`, Cash/Card radio, double-tap guard, switches `CustomerShell` to the **Orders** tab on order creation), `FakeCardScreen` (top-aligned card form with chained `FocusNode`s, demo note below form, sticky frosted bottom bar with Amount due + Pay button, live Visa/Mastercard `CardBrandBadge`, never stores/logs card data), and `input_formatters.dart` (16-digit card cap, `MM/YY` expiry cap, 11-digit phone cap across Checkout, Edit Profile, and Register).
 - **Orders & Profile:** Added `order.dart`, `OrderService`, `OrdersProvider`, `StatusChip`, `OrdersTab`, `OrderDetailScreen` (**Pay now**, **Cancel order** with refund/409 handling, resilient per-item **Order again**), `ProfileTab`, and `EditProfileScreen`. Verified on Samsung Galaxy S24 Ultra.
-- **Next:** Building **Milestone F4 (Admin Screens)** in Antigravity against the completed B3 API.
 
-### 20.3 Complete current endpoint reference
+---
+
+## 21. Flutter F4, Keyboard-Aware Auth, Step 1 (Admin Image Uploads) & Step 2 (Admin-Managed Home Banners) (22–27 December 2026) **(DONE — LATEST)**
+
+### 21.1 Flutter Milestone F4 + Admin Categories + Keyboard-Aware Auth
+- **Admin Suite (`AdminShell`):** Complete 4-tab floating Frosted Liquid Glass bottom nav (**Dashboard**, **Orders**, **Products**, **Users**) with **Switch to shopping** / **Back to admin**, Dashboard KPIs & quick actions (**Low stock**, **Home banners**), Orders filter/detail/status/cancel, Products search/filter/add/edit (including optional discount price & hidden products)/stock/visibility, **Categories** CRUD (`AdminCategoriesScreen`, surfacing `409 Conflict`), and Users role management (blocking self-demotion).
+- **Pagination Race Guard:** Added `_requestGen` tracking so rapid filter/search changes discard stale out-of-order responses.
+- **Unified Keyboard-Aware Auth (`login_screen.dart`):**
+  - `_CollapsibleAuthHeader` detects `MediaQuery.viewInsetsOf(context).bottom > 0` and animates smoothly (`250ms`, `Curves.easeOutCubic`): expanded stacked `76x76` `AppLogoTile` + **"IbnSina Pharma"** + subtitle morphs into a compact `64px` single centered horizontal row (`[34px logo] IbnSina Pharma`) vertically aligned on the back-button centerline with symmetric clearance.
+  - `_PinnedCtaBar` keeps **Sign In** / **Create account** pinned cleanly flush above the keyboard while the scrollable form (including all 4 Sign Up fields and **"Skip and browse products"**) scrolls behind it.
+  - Verified smooth 120Hz animation on S24 Ultra via `flutter run --profile`.
+
+### 21.2 Step 1A/1B — Shared Admin Image Upload (`POST /api/admin/uploads`)
+- **Backend (Step 1A):** Added `UploadResponseDto.cs`, `IFileStorageService.cs`, `Infrastructure/Storage/LocalFileStorageService.cs` (allowlisted `products`/`banners` folders, 5 MB limit, `.jpg`/`.jpeg`/`.png`/`.webp` extension + magic-byte header check, random `Guid` filenames), and `AdminUploadsController.cs` (`[Authorize(Roles = Roles.Admin)]`, `[Consumes("multipart/form-data")]`, `[RequestSizeLimit(6 MB)]`, `201 Created` returning `{ "url": "/images/<folder>/<guid>.<ext>" }`).
+- **Flutter (Step 1B):**
+  - Added `image_picker` (`^1.2.4`) — uses Android 13+ system Photo Picker with zero extra `AndroidManifest.xml` storage permissions.
+  - Updated `ApiClient` so `FormData` clears inherited `application/json` `Content-Type` and rebuilds fresh unfinalized `FormData` via `ApiClient.formDataBuilderKey` (with `.clone()` fallback) on `401` token-refresh retries.
+  - Added explicit `413 Payload Too Large` handling in `ApiException`.
+  - Created reusable `AdminImagePicker` widget (`lib/widgets/admin_image_picker.dart`) with live resolved preview, optional `previewAspectRatio`, Gallery & Camera buttons (`maxWidth: 1200, imageQuality: 85`), upload loading overlay, inline error preserving any previous valid image, Remove action, and collapsible **"Or enter image URL"** manual fallback.
+  - Integrated `AdminImagePicker(folder: 'products')` into `AdminProductFormScreen`, disabling sticky **Save** during active uploads.
+
+### 21.3 Step 2A/2B — Admin-Managed Home Banners (`Banners` Table + Live Carousel)
+- **Backend (Step 2A):** Ran `IbnSinaBanners.sql` (`Banners` table with `ActionType` CHECK `None`/`Category`/`Product` and `SortOrder >= 0`). Added `BannerActionTypes`, `Banner`, `BannerDto`, `BannerInputDto`, `IBannerRepository`, `BannerRepository`, `BannerService` (validating `ImageUrl`, `ActionType`, and `Category`/`Product` target existence), `BannersController` (`GET /api/Banners`), and `AdminBannersController` (`GET`, `GET /{id}`, `POST`, `PUT /{id}`, `PUT /{id}/visibility`, `DELETE /{id}`).
+- **Flutter (Step 2B):**
+  - Created `PromoBanner` (`lib/models/promo_banner.dart`), added `ProductService.getActiveBanners()`, and added Admin banner CRUD methods to `AdminService`.
+  - Upgraded `HomeTab` to load live banners from `GET /api/Banners` (reloading on pull-to-refresh), collapsing cleanly when empty, on error, or while typing in search. Auto-advances when `banners.length > 1`, renders high-contrast white text over a dark bottom scrim, filters Home on `Category` tap, opens `ProductDetailScreen` on `Product` tap (catching `404` with a clean SnackBar if hidden), and keeps `None` display-only.
+  - Created `AdminBannersScreen` and `AdminBannerFormScreen` (reusing `AdminImagePicker(folder: 'banners', previewAspectRatio: 2.0)`, Title, Subtitle, Sort order `0–1000`, `None`/`Category`/`Product` tap action selector with live category & active-product dropdowns, and Visible switch), wired to a **Home banners** quick-action card on `AdminDashboardTab`.
+  - **Verification:** `flutter analyze`: 0 issues; `flutter test`: **30/30 passed**; zero hardcoded `Colors.*`; verified end-to-end on Samsung Galaxy S24 Ultra.
+
+### 21.4 Complete current endpoint reference
 
 | Method & Route | Auth | Purpose |
 |---|---|---|
@@ -4062,6 +4761,11 @@ Zero SQL schema changes required.
 | `POST`/`PUT`/`DELETE /api/Categories` | Admin | Create / update / delete category (409 if has products) |
 | `GET /api/Products` / `/{id}` | Public | Paged active products (`price`, `originalPrice`, `discountPercent`, `stockStatus`) / detail |
 | `POST`/`PUT`/`DELETE /api/Products` | Admin | Create / update (incl. optional `discountPrice`, works on hidden products too, no stock) / soft-delete product |
+| `GET /api/Banners` | Public | Active home promo banners sorted by `sortOrder`, `id` |
+| `GET /api/admin/banners` / `/{id}` | Admin | List all banners (active + hidden) / get banner detail |
+| `POST`/`PUT`/`DELETE /api/admin/banners` | Admin | Create / update / delete promo banner |
+| `PUT /api/admin/banners/{id}/visibility` | Admin | Show or hide promo banner (`{ "isActive": true/false }`) |
+| `POST /api/admin/uploads?folder=products\|banners` | Admin | Upload JPG/PNG/WebP image (max 5 MB, magic-byte checked) → `{ "url": "/images/..." }` |
 | `GET /api/admin/products` | Admin | Paged all products (active + hidden; `?search=&categoryId=&isActive=&page=&pageSize=`) |
 | `GET /api/admin/products/low-stock` | Admin | Active products with `stock <= LowStockThreshold` (incl. 0), sorted lowest stock first |
 | `PUT /api/admin/products/{id}/stock` | Admin | Update product stock safely (409 on concurrency) |
@@ -4076,11 +4780,11 @@ Zero SQL schema changes required.
 | `POST /api/admin/orders/{id}/cancel` | Admin | Cancel any `Pending` order, restore stock & refund if `Paid` (409 on invalid state/concurrency) |
 | `GET /api/admin/summary` | Admin | Dashboard KPIs (`pendingOrders`, `lowStockCount`, `outOfStockCount`, `totalSales`, `customerCount`, `ordersByStatus`, `recentOrders`) |
 
-### 20.4 Complete solution file map
+### 21.5 Complete solution file map
 
-- **Domain:** `Constants/` (`OrderStatus.cs` 15.1, `PaymentMethods.cs` 15.1, `PaymentStatuses.cs` 15.1, `Roles.cs` 14.1, `StockStatus.cs` 7.2); `Entities/` (`CartItem.cs` 14.1, `Category.cs` 7.2, `Order.cs` 15.1, `OrderItem.cs` 15.1, `Product.cs` 7.2, `User.cs` 14.1).
-- **Application:** `DTOs/` (all 30 DTO files across 7.2, 14.1, 15.1); `Interfaces/` (all 9 interfaces across 7.2, 14.1, 15.1); `Services/` (`AdminSummaryService.cs` 7.2, `AuthService.cs` 14.1, `CartService.cs` 14.1, `CategoryService.cs` 7.2, `OrderService.cs` 15.1, `ProductPricing.cs` 7.2, `ProductService.cs` 7.2, `UserService.cs` 14.1, `ValidationService.cs` 7.2); `Settings/` (`InventorySettings.cs` 7.2).
-- **Infrastructure:** `Auth/` (`BCryptPasswordHasher.cs`, `JwtSettings.cs`, `JwtTokenService.cs` — all 14.1); `Data/` (`AppDbContext.cs`, `UtcDateTimeConverters.cs` — 14.1); `Payments/` (`FakePaymentService.cs` 15.1); `Repositories/` (`AdminSummaryRepository.cs` 7.2, `CartRepository.cs` 14.1, `CategoryRepository.cs` 7.2, `OrderRepository.cs` 15.1, `ProductRepository.cs` 7.2, `UserRepository.cs` 14.1).
-- **IbnSina (API):** `Controllers/` (`AdminOrdersController.cs` 15.1, `AdminProductsController.cs` 7.2, `AdminSummaryController.cs` 7.2, `AuthController.cs` 14.1, `CartController.cs` 14.1, `CategoriesController.cs` 7.2, `OrdersController.cs` 15.1, `ProductsController.cs` 7.2, `UsersController.cs` 14.1); `Extensions/` (`ClaimsPrincipalExtensions.cs` 14.1); `wwwroot/` (`swagger-auto-auth.js` 14.1, `images/products/`); `appsettings.json` & `Program.cs` (14.1).
+- **Domain:** `Constants/` (`BannerActionTypes.cs` 7.2, `OrderStatus.cs` 15.1, `PaymentMethods.cs` 15.1, `PaymentStatuses.cs` 15.1, `Roles.cs` 14.1, `StockStatus.cs` 7.2); `Entities/` (`Banner.cs` 7.2, `CartItem.cs` 14.1, `Category.cs` 7.2, `Order.cs` 15.1, `OrderItem.cs` 15.1, `Product.cs` 7.2, `User.cs` 14.1).
+- **Application:** `DTOs/` (all 33 DTO files across 7.2, 14.1, 15.1); `Interfaces/` (all 11 interfaces across 7.2, 14.1, 15.1); `Services/` (`AdminSummaryService.cs` 7.2, `AuthService.cs` 14.1, `BannerService.cs` 7.2, `CartService.cs` 14.1, `CategoryService.cs` 7.2, `OrderService.cs` 15.1, `ProductPricing.cs` 7.2, `ProductService.cs` 7.2, `UserService.cs` 14.1, `ValidationService.cs` 7.2); `Settings/` (`InventorySettings.cs` 7.2).
+- **Infrastructure:** `Auth/` (`BCryptPasswordHasher.cs`, `JwtSettings.cs`, `JwtTokenService.cs` — all 14.1); `Data/` (`AppDbContext.cs`, `UtcDateTimeConverters.cs` — 14.1); `Payments/` (`FakePaymentService.cs` 15.1); `Repositories/` (`AdminSummaryRepository.cs` 7.2, `BannerRepository.cs` 7.2, `CartRepository.cs` 14.1, `CategoryRepository.cs` 7.2, `OrderRepository.cs` 15.1, `ProductRepository.cs` 7.2, `UserRepository.cs` 14.1); `Storage/` (`LocalFileStorageService.cs` 7.2).
+- **IbnSina (API):** `Controllers/` (`AdminBannersController.cs` 7.2, `AdminOrdersController.cs` 15.1, `AdminProductsController.cs` 7.2, `AdminSummaryController.cs` 7.2, `AdminUploadsController.cs` 7.2, `AuthController.cs` 14.1, `BannersController.cs` 7.2, `CartController.cs` 14.1, `CategoriesController.cs` 7.2, `OrdersController.cs` 15.1, `ProductsController.cs` 7.2, `UsersController.cs` 14.1); `Extensions/` (`ClaimsPrincipalExtensions.cs` 14.1); `wwwroot/` (`swagger-auto-auth.js` 14.1, `images/products/`, `images/banners/`); `appsettings.json` & `Program.cs` (14.1).
 
 *End of PROJECT_CONTEXT.md*

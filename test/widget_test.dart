@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:ibnsina_app/core/config/api_config.dart';
 import 'package:ibnsina_app/core/network/api_client.dart';
 import 'package:ibnsina_app/core/network/api_exception.dart';
 import 'package:ibnsina_app/core/network/token_storage.dart';
+import 'package:ibnsina_app/core/theme/app_text.dart';
 import 'package:ibnsina_app/core/utils/formatters.dart';
 import 'package:ibnsina_app/core/utils/input_formatters.dart';
 import 'package:ibnsina_app/core/utils/validators.dart';
@@ -507,14 +509,49 @@ class _FakeAuthService extends AuthService {
 }
 
 void main() {
-  setUpAll(() {
-    // Prevent network font fetches during headless widget tests.
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    // Use bundled offline Nunito fonts from assets/google_fonts/ (zero network fetches).
     GoogleFonts.config.allowRuntimeFetching = false;
+    // Preload every weight used in AppText so FontLoader completes before tests assert.
+    AppText.body;
+    AppText.caption;
+    AppText.heading;
+    AppText.display;
+    await GoogleFonts.pendingFonts();
   });
 
   test('Formatters.price uses EGP prefix and two decimals', () {
     expect(Formatters.price(38), 'EGP 38.00');
     expect(Formatters.price(215.5), 'EGP 215.50');
+  });
+
+  test('ApiConfig defaults to localhost:5055 and strips trailing slashes cleanly',
+      () {
+    expect(ApiConfig.baseUrl, 'http://localhost:5055');
+    expect(
+      ApiConfig.normalizeBaseUrl('https://api.example.com///'),
+      'https://api.example.com',
+    );
+    expect(
+      ApiConfig.resolveImageUrl(
+        '/images/products/p1.jpg',
+        overrideBaseUrl: 'https://api.example.com/',
+      ),
+      'https://api.example.com/images/products/p1.jpg',
+    );
+    expect(
+      ApiConfig.resolveImageUrl(
+        'images/banners/b1.jpg',
+        overrideBaseUrl: 'https://api.example.com/',
+      ),
+      'https://api.example.com/images/banners/b1.jpg',
+    );
+    expect(
+      ApiConfig.resolveImageUrl('https://cdn.example.com/img.png'),
+      'https://cdn.example.com/img.png',
+    );
+    expect(ApiConfig.resolveImageUrl('   '), isNull);
   });
 
   test('Validators match backend password, phone, address, and card rules', () {
