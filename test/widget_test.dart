@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:ibnsina_app/core/network/api_client.dart';
@@ -224,6 +226,9 @@ class _FakeAdminService extends AdminService {
   int getProductsCalls = 0;
   double? lastUpdatedDiscountPrice = -1;
   double? lastUpdatedRegularPrice;
+  String? lastUpdatedImageUrl = '__unset__';
+  String? lastUploadedFolder;
+  Future<String> Function(String filePath, String folder)? uploadImageHandler;
 
   @override
   Future<AdminSummary> getSummary() async {
@@ -311,6 +316,18 @@ class _FakeAdminService extends AdminService {
   }
 
   @override
+  Future<String> uploadImage(
+    String filePath, {
+    String folder = 'products',
+  }) async {
+    lastUploadedFolder = folder;
+    if (uploadImageHandler != null) {
+      return uploadImageHandler!(filePath, folder);
+    }
+    return '/images/$folder/uploaded.jpg';
+  }
+
+  @override
   Future<Product> updateProduct({
     required int productId,
     required String name,
@@ -322,6 +339,7 @@ class _FakeAdminService extends AdminService {
   }) async {
     lastUpdatedRegularPrice = price;
     lastUpdatedDiscountPrice = discountPrice;
+    lastUpdatedImageUrl = imageUrl;
     return Product(
       id: productId,
       name: name,
@@ -331,6 +349,7 @@ class _FakeAdminService extends AdminService {
       stock: 10,
       category: 'Pain Relief',
       categoryId: categoryId,
+      imageUrl: imageUrl,
       stockStatus: 'Low',
     );
   }
@@ -1939,5 +1958,128 @@ void main() {
       findsOneWidget,
     );
     expect(tester.getRect(createCta).bottom, lessThanOrEqualTo(820 - 300));
+  });
+
+  testWidgets(
+      'AdminProductFormScreen uploads picked image, blocks save while uploading, handles error, and removes cleanly',
+      (tester) async {
+    final uploadCompleter = Completer<String>();
+    final adminService = _FakeAdminService()
+      ..uploadImageHandler = (_, _) => uploadCompleter.future;
+    final adminProvider = AdminProvider(adminService: adminService);
+
+    const existing = AdminProduct(
+      id: 5,
+      name: 'Panadol 500mg',
+      description: 'Pain relief',
+      price: 38,
+      stock: 20,
+      category: 'Pain Relief',
+      categoryId: 1,
+      imageUrl: '/images/products/old.jpg',
+      stockStatus: 'InStock',
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AdminProvider>.value(
+        value: adminProvider,
+        child: MaterialApp(
+          home: AdminProductFormScreen(
+            adminService: adminService,
+            categories: const [Category(id: 1, name: 'Pain Relief')],
+            existingProduct: existing,
+            imagePicker: (_) async => '/tmp/panadol_new.jpg',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Trigger Gallery pick -> shows Uploading overlay & disables Save button while in flight
+    final galleryBtn = find.text('Gallery');
+    await tester.ensureVisible(galleryBtn);
+    await tester.tap(galleryBtn);
+    await tester.pump();
+
+    expect(find.text('Uploading image...'), findsOneWidget);
+    final saveDuringUpload = tester.widget<AppButton>(
+      find.widgetWithText(AppButton, 'Save changes'),
+    );
+    expect(saveDuringUpload.onPressed, isNull);
+
+    // Complete upload -> preview updates & Save re-enables
+    uploadCompleter.complete('/images/products/new-guid.jpg');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Uploading image...'), findsNothing);
+    expect(adminService.lastUploadedFolder, 'products');
+    expect(find.text('Remove'), findsOneWidget);
+
+    // 2. Upload failure -> shows inline error cleanly and preserves the uploaded URL
+    adminService.uploadImageHandler = (_, _) async {
+      throw const ApiException(
+        statusCode: 413,
+        message: 'Image is too large. Please choose a file under 5 MB.',
+      );
+    };
+    await tester.ensureVisible(find.text('Camera'));
+    await tester.tap(find.text('Camera'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Image is too large. Please choose a file under 5 MB.'),
+      findsOneWidget,
+    );
+    expect(find.text('Remove'), findsOneWidget);
+
+    // Save now -> submits the preserved uploaded URL
+    await tester.tap(find.widgetWithText(AppButton, 'Save changes'));
+    await tester.pumpAndSettle();
+    expect(adminService.lastUpdatedImageUrl, '/images/products/new-guid.jpg');
+  });
+
+  testWidgets(
+      'AdminProductFormScreen removing image clears imageUrl to null on save',
+      (tester) async {
+    final adminService = _FakeAdminService();
+    final adminProvider = AdminProvider(adminService: adminService);
+
+    const existing = AdminProduct(
+      id: 9,
+      name: 'Centrum Adults',
+      price: 215,
+      stock: 10,
+      category: 'Vitamins',
+      categoryId: 2,
+      imageUrl: '/images/products/centrum.jpg',
+      stockStatus: 'Low',
+      isActive: true,
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AdminProvider>.value(
+        value: adminProvider,
+        child: MaterialApp(
+          home: AdminProductFormScreen(
+            adminService: adminService,
+            categories: const [Category(id: 2, name: 'Vitamins')],
+            existingProduct: existing,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final removeBtn = find.text('Remove');
+    await tester.ensureVisible(removeBtn);
+    await tester.tap(removeBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Remove'), findsNothing);
+
+    await tester.tap(find.widgetWithText(AppButton, 'Save changes'));
+    await tester.pumpAndSettle();
+    expect(adminService.lastUpdatedImageUrl, isNull);
   });
 }

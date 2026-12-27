@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import '../core/network/api_client.dart';
 import '../core/network/api_exception.dart';
 import '../models/admin_models.dart';
@@ -253,6 +255,52 @@ class AdminService {
     return _apiClient.run(() async {
       await _apiClient.dio.delete<void>('/api/Categories/$categoryId');
     });
+  }
+
+  // --- Admin Image Uploads ---
+
+  /// Uploads a JPG, PNG, or WebP image to `POST /api/admin/uploads?folder=...`
+  /// and returns the relative image URL (e.g. `"/images/products/abc123.jpg"`).
+  Future<String> uploadImage(
+    String filePath, {
+    String folder = 'products',
+  }) {
+    final fileName = _extractFileName(filePath);
+
+    Future<FormData> buildFormData() async {
+      return FormData.fromMap({
+        'file': await MultipartFile.fromFile(filePath, filename: fileName),
+      });
+    }
+
+    return _apiClient.run(() async {
+      final formData = await buildFormData();
+      final response = await _apiClient.dio.post<Map<String, dynamic>>(
+        '/api/admin/uploads',
+        queryParameters: {'folder': folder},
+        data: formData,
+        options: Options(
+          contentType: Headers.multipartFormDataContentType,
+          // Rebuild a fresh FormData if a 401 refresh triggers an automatic retry.
+          extra: {ApiClient.formDataBuilderKey: buildFormData},
+          sendTimeout: const Duration(seconds: 30),
+        ),
+      );
+      final data = _requireMap(response.data);
+      final url = data['url'] as String?;
+      if (url == null || url.trim().isEmpty) {
+        throw const ApiException(
+          message: 'Server did not return an uploaded image URL.',
+        );
+      }
+      return url.trim();
+    });
+  }
+
+  String _extractFileName(String filePath) {
+    final normalized = filePath.replaceAll('\\', '/');
+    final segment = normalized.split('/').last.trim();
+    return segment.isEmpty ? 'upload.jpg' : segment;
   }
 
   // --- Admin Users ---

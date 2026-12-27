@@ -12,6 +12,7 @@ import '../../models/admin_models.dart';
 import '../../models/category.dart';
 import '../../providers/admin_provider.dart';
 import '../../services/admin_service.dart';
+import '../../widgets/admin_image_picker.dart';
 import '../../widgets/app_background.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
@@ -28,11 +29,15 @@ class AdminProductFormScreen extends StatefulWidget {
     required this.adminService,
     required this.categories,
     this.existingProduct,
+    this.imagePicker,
   });
 
   final AdminService adminService;
   final List<Category> categories;
   final AdminProduct? existingProduct;
+
+  /// Optional file picker override for widget tests; defaults to real ImagePicker.
+  final ImageFilePicker? imagePicker;
 
   bool get isEditing => existingProduct != null;
 
@@ -62,7 +67,10 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
 
   int? _selectedCategoryId;
   bool _isSaving = false;
+  bool _isUploadingImage = false;
   String? _errorMessage;
+
+  bool get _isBusy => _isSaving || _isUploadingImage;
 
   @override
   void initState() {
@@ -125,7 +133,7 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
 
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
-    if (_isSaving || !_formKey.currentState!.validate()) return;
+    if (_isBusy || !_formKey.currentState!.validate()) return;
 
     final categoryId = _selectedCategoryId;
     if (categoryId == null) {
@@ -135,6 +143,8 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
 
     final regularPrice = double.parse(_priceController.text.trim());
     final discountPrice = _parseDiscountPrice();
+    final trimmedImage = _imageUrlController.text.trim();
+    final imageUrl = trimmedImage.isEmpty ? null : trimmedImage;
 
     setState(() {
       _isSaving = true;
@@ -150,7 +160,7 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
           price: regularPrice,
           discountPrice: discountPrice,
           categoryId: categoryId,
-          imageUrl: _imageUrlController.text,
+          imageUrl: imageUrl,
         );
       } else {
         final stock = int.parse(_stockController.text.trim());
@@ -161,7 +171,7 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
           discountPrice: discountPrice,
           stock: stock,
           categoryId: categoryId,
-          imageUrl: _imageUrlController.text,
+          imageUrl: imageUrl,
         );
       }
 
@@ -216,7 +226,7 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
                               SoftIconButton(
                                 icon: Icons.arrow_back_ios_new_rounded,
                                 tooltip: 'Back',
-                                onPressed: _isSaving
+                                onPressed: _isBusy
                                     ? null
                                     : () => Navigator.of(context).pop(false),
                               ),
@@ -372,7 +382,11 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
                                   },
                                   onFieldSubmitted: (_) {
                                     if (widget.isEditing) {
-                                      _imageFocus.requestFocus();
+                                      if (_imageFocus.canRequestFocus) {
+                                        _imageFocus.requestFocus();
+                                      } else {
+                                        FocusScope.of(context).unfocus();
+                                      }
                                     } else {
                                       _stockFocus.requestFocus();
                                     }
@@ -404,8 +418,13 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
                                 }
                                 return null;
                               },
-                              onFieldSubmitted: (_) =>
-                                  _imageFocus.requestFocus(),
+                              onFieldSubmitted: (_) {
+                                if (_imageFocus.canRequestFocus) {
+                                  _imageFocus.requestFocus();
+                                } else {
+                                  FocusScope.of(context).unfocus();
+                                }
+                              },
                             ),
                             const SizedBox(height: AppSpace.m),
                           ] else ...[
@@ -437,33 +456,24 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
                             const SizedBox(height: AppSpace.m),
                           ],
 
-                          AppTextField(
-                            label: 'Image URL, optional',
+                          AdminImagePicker(
                             controller: _imageUrlController,
-                            focusNode: _imageFocus,
-                            hintText: '/images/products/panadol.jpg',
-                            helperText:
-                                'Must start with / or http:// or https://.',
-                            keyboardType: TextInputType.url,
-                            textInputAction: TextInputAction.done,
-                            autocorrect: false,
-                            enableSuggestions: false,
+                            folder: 'products',
+                            label: 'Product image, optional',
+                            urlHintText: '/images/products/panadol.jpg',
                             enabled: !_isSaving,
-                            validator: (value) {
-                              final trimmed = value?.trim() ?? '';
-                              if (trimmed.isEmpty) return null;
-                              if (trimmed.length > 500) {
-                                return 'Image URL must be 500 characters or fewer.';
-                              }
-                              final valid = trimmed.startsWith('/') ||
-                                  trimmed.startsWith('http://') ||
-                                  trimmed.startsWith('https://');
-                              if (!valid) {
-                                return 'Image URL must start with / or http.';
-                              }
-                              return null;
+                            urlFocusNode: _imageFocus,
+                            filePicker: widget.imagePicker,
+                            onUpload: (path, folder) =>
+                                widget.adminService.uploadImage(
+                              path,
+                              folder: folder,
+                            ),
+                            onUploadingChanged: (uploading) {
+                              if (!mounted) return;
+                              setState(() => _isUploadingImage = uploading);
                             },
-                            onFieldSubmitted: (_) => _save(),
+                            onUrlSubmitted: (_) => _save(),
                           ),
 
                           if (_errorMessage != null) ...[
@@ -522,7 +532,7 @@ class _AdminProductFormScreenState extends State<AdminProductFormScreen> {
                       label:
                           widget.isEditing ? 'Save changes' : 'Create product',
                       isLoading: _isSaving,
-                      onPressed: _isSaving ? null : _save,
+                      onPressed: _isBusy ? null : _save,
                     ),
                   ),
                 ),

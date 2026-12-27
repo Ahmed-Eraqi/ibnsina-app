@@ -119,6 +119,8 @@ class ApiException implements Exception {
         return 'The requested item could not be found.';
       case 409:
         return 'This action could not be completed due to a conflict.';
+      case 413:
+        return 'Image is too large. Please choose a file under 5 MB.';
       default:
         if (statusCode != null && statusCode >= 500) {
           return 'Something went wrong on the server. Please try again.';

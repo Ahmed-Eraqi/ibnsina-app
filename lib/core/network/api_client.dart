@@ -36,6 +36,10 @@ class ApiClient {
 
   static const String _retriedKey = '_auth_retried';
 
+  /// Optional `extra` factory (`Future<FormData> Function()`) so multipart
+  /// uploads can rebuild a fresh unfinalized FormData on 401 refresh retries.
+  static const String formDataBuilderKey = '_form_data_builder';
+
   final Dio dio;
   final Dio _refreshDio;
   final TokenStorage tokenStorage;
@@ -57,6 +61,12 @@ class ApiClient {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    if (options.data is FormData) {
+      // Remove default JSON Content-Type so Dio sets multipart/form-data + boundary.
+      options.headers.remove('Content-Type');
+      options.headers.remove('content-type');
+      options.contentType = Headers.multipartFormDataContentType;
+    }
     if (!_isPublicAuthPath(options.path)) {
       final token = await tokenStorage.getAccessToken();
       if (token != null && token.isNotEmpty) {
@@ -98,6 +108,20 @@ class ApiClient {
     // Retry the original request once with the refreshed access token.
     options.headers['Authorization'] = 'Bearer $newAccessToken';
     options.extra[_retriedKey] = true;
+
+    // Dio FormData cannot be reused once finalized; rebuild or clone before retrying.
+    final formDataBuilder = options.extra[formDataBuilderKey];
+    if (formDataBuilder is Future<FormData> Function()) {
+      options.data = await formDataBuilder();
+      options.headers.remove('Content-Type');
+      options.headers.remove('content-type');
+      options.contentType = Headers.multipartFormDataContentType;
+    } else if (options.data is FormData) {
+      options.data = (options.data as FormData).clone();
+      options.headers.remove('Content-Type');
+      options.headers.remove('content-type');
+      options.contentType = Headers.multipartFormDataContentType;
+    }
 
     try {
       final retryResponse = await dio.fetch<dynamic>(options);

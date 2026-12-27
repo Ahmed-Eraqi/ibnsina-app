@@ -26,7 +26,7 @@ Online design reference: https://claude.ai/artifact/PoP7i8gttqKyF1znkKj64S
 ## 2. Decisions log
 
 ### Flow
-- First launch: 2 onboarding screens (using clean placeholder graphics for now), then a **unified 2-tab Auth screen** (`Sign In` / `Sign Up`) with a **Skip and browse products** button that always lands on Home (tab 0) as a guest (both on first launch and when opened from Cart, Orders, Profile, or Product Details).
+- First launch: 2 onboarding screens (using clean placeholder graphics for now), then a **unified 2-tab Auth screen** (`Sign In` / `Sign Up`) with a keyboard-aware collapsible blue header (morphing smoothly into a compact single-row bar when the keyboard opens) and a pinned bottom CTA bar. **Skip and browse products** always lands on Home (tab 0) as a guest (both on first launch and when opened from Cart, Orders, Profile, or Product Details).
 - Later launches, logged out: open Home as a guest. A returning logged-in user restores the session.
 - **Native launch & icon (done in Part A):** Custom adaptive app icon (`assets/images/logo.png` padded inside safe zone) and Android 12+ native splash (`#F3F3F3` background in both light and dark mode, centered rounded logo tile) fading smoothly into Flutter's `SplashScreen`.
 - **Catalog visibility (confirmed):** Guests browse freely and see prices. Tapping **+ / Add to cart** sends them to Login, then the item is added automatically after they return.
@@ -82,11 +82,11 @@ Online design reference: https://claude.ai/artifact/PoP7i8gttqKyF1znkKj64S
 First version includes:
 - **Dashboard:** pending orders, low-stock and out-of-stock counts, **total sales (EGP, `Delivered` orders only)**, number of customers, last 5 orders, order counts by status.
 - **Orders:** list with status filter, details (buyer name, email, phone, contact phone, payment method/status/reference), change status forward only (`Pending -> Shipped -> Delivered`), and **cancel while `Pending`** (restoring stock in one transaction).
-- **Products:** list including hidden ones, search, add and edit (name, description, price, **optional discount price** validated `> 0` and `< price`, category dropdown, image URL, visible switch), show or hide, stock adjust (`PUT /api/admin/products/{id}/stock`).
+- **Products:** list including hidden ones, search, add and edit (name, description, price, **optional discount price** validated `> 0` and `< price`, category dropdown, Gallery/Camera image upload via `POST /api/admin/uploads` with manual URL fallback, visible switch), show or hide, stock adjust (`PUT /api/admin/products/{id}/stock`).
 - **Categories:** manage product categories (`GET/POST/PUT/DELETE /api/Categories`) — add, rename/edit description, and delete (surfacing `409 Conflict` for duplicate names or categories still assigned to products), reachable from Admin Products.
 - **Low stock** list (Low and Out).
 - **Users:** list, change role (cannot change own role).
-- Admin bottom bar **(proposed):** Dashboard, Orders, Products, Users. Low stock reachable from the dashboard.
+- Admin bottom bar: Dashboard, Orders, Products, Users. Low stock reachable from the dashboard.
 
 ### Look and feel
 - Blue and white, rounded, modern, not AI-looking. No emojis anywhere. Real Material icons only.
@@ -119,7 +119,7 @@ First version includes:
 - **Categories:** `GET /api/Categories`, `GET /api/Categories/{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` (writes Admin only)
 - **Cart:** `GET /api/Cart` (`{ items, totalAmount, totalSavings, itemCount, canCheckout }`; each line has `unitPrice`, `originalUnitPrice`, `discountPercent`, `imageUrl`, `stock`, `isAvailable`), `POST /api/Cart`, `PUT /api/Cart/{id}`, `DELETE /api/Cart/{id}`, `DELETE /api/Cart`
 - **Orders:** `POST /api/Orders` (`shippingAddress?`, `saveAddress`, `contactPhone?`, `paymentMethod`), `POST /api/Orders/{id}/pay` (`cardHolderName`, `cardNumber`, `expiry`, `cvv`), `GET /api/Orders`, `GET /api/Orders/{id}`, `POST /api/Orders/{id}/cancel`
-- **Admin:** `PUT /api/admin/products/{id}/stock`, `GET /api/admin/orders`, `GET /api/admin/orders/{id}`, `PUT /api/admin/orders/{id}/status`
+- **Admin:** `GET /api/admin/summary`, `GET /api/admin/orders`, `GET /api/admin/orders/{id}`, `PUT /api/admin/orders/{id}/status`, `POST /api/admin/orders/{id}/cancel`, `GET /api/admin/products`, `GET /api/admin/products/low-stock`, `PUT /api/admin/products/{id}/stock`, `PUT /api/admin/products/{id}/visibility`, `POST /api/admin/uploads` (multipart `file` + `folder=products|banners`)
 - **Users (Admin only):** `GET /api/Users`, `PUT /api/Users/{id}/role`
 
 Error shapes the app must handle: `{ "message": "..." }` for 400 (`ArgumentException`) and 409 (`InvalidOperationException`), ASP.NET validation errors (`errors` dictionary), 401, 403, 404, 500, plus no network and timeouts.
@@ -171,7 +171,7 @@ Error shapes the app must handle: `{ "message": "..." }` for 400 (`ArgumentExcep
 - Hosting is decided at the end. A hosted API uses HTTPS and removes local setup.
 
 ### Packages (nothing else without asking)
-`dio`, `flutter_secure_storage`, `shared_preferences`, `provider`, `google_fonts`, `intl`.
+`dio`, `flutter_secure_storage`, `shared_preferences`, `provider`, `google_fonts`, `intl`, `image_picker`.
 
 ### Folder structure
 ```
@@ -188,8 +188,9 @@ lib/
   providers/   auth, cart, orders
   screens/     onboarding, auth, home, product, cart, checkout, orders, profile, admin
   widgets/     app_background, app_button, app_bottom_nav, app_empty_state,
-               glass_surface, press_bounce, soft_surface, stock_badge,
-               status_chip, product_card, quantity_selector, app_skeleton, ...
+               admin_image_picker, glass_surface, press_bounce, soft_surface,
+               stock_badge, status_chip, product_card, quantity_selector,
+               app_skeleton, ...
 assets/images/ logo.png, slider/, onboarding/
 ```
 
@@ -310,7 +311,7 @@ Order: **B1 (Done)** -> **F1 (Done)** -> **F2 (Done)** -> **F3a + Part A (Done)*
 
 ## 8. Later list
 
-Sorting, multiple saved addresses, change password and forgot password, Arabic and right-to-left, push notifications, delivery fee or VAT, uploading product images from the admin screen, prescription handling (a flag or upload, and a prescription-only category), order status timeline, swipe to remove cart items, dark mode, automated tests, login rate limiting, a global exception handler with custom exception classes, hosting.
+Sorting, multiple saved addresses, change password and forgot password, Arabic and right-to-left, push notifications, delivery fee or VAT, prescription handling (a flag or upload, and a prescription-only category), order status timeline, swipe to remove cart items, dark mode, automated tests, login rate limiting, a global exception handler with custom exception classes, hosting.
 
 ---
 
