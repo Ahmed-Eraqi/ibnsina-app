@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IbnSina Pharma — Keyboard-Aware Auth Preview</title>
+
+  <!-- Google Fonts: Nunito (400, 600, 700, 800) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Nunito', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            primary: '#00518a',
+            primaryEnd: '#006aa8',
+            skyGlow: '#0083bf',
+            ink: '#0f172a',
+            inkMuted: '#64748b',
+            surfaceMuted: '#f3f5f8',
+            borderSubtle: '#e2e8f0',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --ease-auth: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur-auth: 280ms;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #eef2f7 0%, #e5ecf4 100%);
+      color: #0f172a;
+      margin: 0;
+    }
+
+    /* Phone Shell (Samsung S24 Ultra proportions ~390x820) */
+    .phone-frame {
+      width: 390px;
+      height: 820px;
+      border-radius: 44px;
+      background: #111827;
+      padding: 8px;
+      box-shadow:
+        0 28px 65px rgba(15, 23, 42, 0.22),
+        0 8px 20px rgba(15, 23, 42, 0.12),
+        inset 0 0 0 1.5px rgba(255, 255, 255, 0.14);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 37px;
+      overflow: hidden;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* ============================================================
+       1. COLLAPSIBLE BLUE GRADIENT HEADER + MORPHING BRAND
+       ============================================================ */
+    .auth-header {
+      position: relative;
+      width: 100%;
+      height: 248px;
+      flex-shrink: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 92% 10%, rgba(0, 131, 191, 0.55) 0%, rgba(0, 131, 191, 0) 56%),
+        linear-gradient(135deg, #00518a 0%, #006aa8 100%);
+      transition: height var(--dur-auth) var(--ease-auth);
+      cursor: default;
+    }
+
+    .phone-screen.kb-open .auth-header {
+      height: 112px;
+      cursor: pointer;
+    }
+
+    /* Back Button (aligned on vertical centerline y = 62px) */
+    .header-back-btn {
+      position: absolute;
+      left: 16px;
+      top: 43px;
+      width: 38px;
+      height: 38px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      transition: background 150ms ease, transform 150ms ease, opacity 200ms ease;
+    }
+
+    .header-back-btn:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    .header-back-btn:active {
+      transform: scale(0.93);
+    }
+
+    /* Logo Tile: smoothly morphs from 76x76 stacked -> 34x34 horizontal row */
+    .brand-logo-tile {
+      position: absolute;
+      left: 50%;
+      top: 56px;
+      width: 76px;
+      height: 76px;
+      border-radius: 20px;
+      background: #ffffff;
+      box-shadow: 0 10px 24px rgba(0, 24, 48, 0.24);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translateX(-50%);
+      transition:
+        top var(--dur-auth) var(--ease-auth),
+        width var(--dur-auth) var(--ease-auth),
+        height var(--dur-auth) var(--ease-auth),
+        border-radius var(--dur-auth) var(--ease-auth),
+        transform var(--dur-auth) var(--ease-auth),
+        box-shadow var(--dur-auth) var(--ease-auth);
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .brand-logo-svg {
+      width: 46px;
+      height: 46px;
+      transition:
+        width var(--dur-auth) var(--ease-auth),
+        height var(--dur-auth) var(--ease-auth);
+    }
+
+    .phone-screen.kb-open .brand-logo-tile {
+      top: 45px; /* 45 + 17 = 62px centerline */
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      box-shadow: 0 4px 12px rgba(0, 24, 48, 0.22);
+      /* Horizontal row: [34px logo] + 10px gap + ~124px text = 168px total -> logo center at -67px */
+      transform: translateX(calc(-50% - 67px));
+    }
+
+    .phone-screen.kb-open .brand-logo-svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    /* Brand Title: smoothly morphs from 22px stacked -> 17px horizontal row */
+    .brand-title {
+      position: absolute;
+      left: 50%;
+      top: 144px;
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 28px;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+      white-space: nowrap;
+      transform: translateX(-50%);
+      transition:
+        top var(--dur-auth) var(--ease-auth),
+        font-size var(--dur-auth) var(--ease-auth),
+        line-height var(--dur-auth) var(--ease-auth),
+        transform var(--dur-auth) var(--ease-auth);
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .phone-screen.kb-open .brand-title {
+      top: 50px; /* 50 + 12 = 62px centerline */
+      font-size: 17px;
+      line-height: 24px;
+      /* Horizontal row: text center sits at +22px from screen center */
+      transform: translateX(calc(-50% + 22px));
+    }
+
+    /* Contextual Subtitle: fades out & slides up smoothly */
+    .brand-subtitle {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      top: 178px;
+      margin: 0;
+      text-align: center;
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: rgba(255, 255, 255, 0.88);
+      opacity: 1;
+      transform: translateY(0);
+      transition:
+        opacity 200ms var(--ease-auth),
+        transform var(--dur-auth) var(--ease-auth);
+      pointer-events: none;
+    }
+
+    .phone-screen.kb-open .brand-subtitle {
+      opacity: 0;
+      transform: translateY(-14px);
+    }
+
+    /* ============================================================
+       2. WHITE ROUNDED SHEET + SCROLLABLE BODY + PINNED CTA
+       ============================================================ */
+    .auth-sheet {
+      flex: 1;
+      min-height: 0;
+      margin-top: -24px;
+      position: relative;
+      z-index: 10;
+      background: #ffffff;
+      border-radius: 28px 28px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sheet-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 20px 20px 16px;
+      scroll-behavior: smooth;
+    }
+
+    .sheet-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .sheet-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.22);
+      border-radius: 999px;
+    }
+
+    /* Segmented 2-Tab Switcher */
+    .seg-track {
+      position: relative;
+      height: 46px;
+      background: #f3f5f8;
+      border-radius: 9999px;
+      padding: 4px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .seg-pill {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: calc(50% - 4px);
+      height: 38px;
+      background: #ffffff;
+      border-radius: 9999px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.09);
+      transition: transform 240ms var(--ease-auth);
+    }
+
+    .seg-btn {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      border: none;
+      background: transparent;
+      font-size: 14px;
+      cursor: pointer;
+      border-radius: 9999px;
+      transition: color 180ms ease;
+    }
+
+    /* Input Fields */
+    .field-box {
+      display: flex;
+      align-items: center;
+      height: 48px;
+      padding: 0 14px;
+      background: #f3f5f8;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 16px;
+      transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+    }
+
+    .field-box:focus-within,
+    .field-box.is-focused {
+      background: #ffffff;
+      border-color: #006aa8;
+      box-shadow: 0 0 0 3px rgba(0, 106, 168, 0.12);
+    }
+
+    .field-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #0f172a;
+      outline: none;
+    }
+
+    .field-input::placeholder {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    /* Pinned Bottom CTA Bar */
+    .pinned-cta-bar {
+      flex-shrink: 0;
+      background: #ffffff;
+      border-top: 1px solid #eef2f6;
+      box-shadow: 0 -8px 22px rgba(15, 23, 42, 0.05);
+      padding: 12px 20px 14px;
+      position: relative;
+      z-index: 12;
+      transition: padding var(--dur-auth) var(--ease-auth);
+    }
+
+    .phone-screen.kb-open .pinned-cta-bar {
+      padding: 10px 20px 10px;
+    }
+
+    .cta-primary-btn {
+      width: 100%;
+      height: 50px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #00518a 0%, #006aa8 100%);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 15.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(0, 81, 138, 0.22);
+      transition: transform 130ms ease, box-shadow 150ms ease;
+    }
+
+    .cta-primary-btn:hover {
+      box-shadow: 0 10px 22px rgba(0, 81, 138, 0.3);
+    }
+
+    .cta-primary-btn:active {
+      transform: scale(0.985);
+    }
+
+    /* Skip Link inside Pinned Footer (collapses when keyboard opens) */
+    .footer-skip-wrap {
+      max-height: 44px;
+      opacity: 1;
+      margin-top: 6px;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      transition:
+        max-height var(--dur-auth) var(--ease-auth),
+        opacity 180ms ease,
+        margin-top var(--dur-auth) var(--ease-auth);
+    }
+
+    .phone-screen.kb-open .footer-skip-wrap {
+      max-height: 0;
+      opacity: 0;
+      margin-top: 0;
+      pointer-events: none;
+    }
+
+    /* Scrollable Skip Link (shown at bottom of scroll area only when keyboard is open) */
+    .scroll-skip-wrap {
+      max-height: 0;
+      opacity: 0;
+      margin-top: 0;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      transition:
+        max-height var(--dur-auth) var(--ease-auth),
+        opacity 200ms ease,
+        margin-top var(--dur-auth) var(--ease-auth);
+    }
+
+    .phone-screen.kb-open .scroll-skip-wrap {
+      max-height: 48px;
+      opacity: 1;
+      margin-top: 12px;
+    }
+
+    /* ============================================================
+       3. SIMULATED SAMSUNG ONE UI KEYBOARD
+       ============================================================ */
+    .sim-keyboard {
+      height: 0;
+      flex-shrink: 0;
+      overflow: hidden;
+      background: #e9edf2;
+      border-top: 1px solid #d5dce4;
+      transition: height var(--dur-auth) var(--ease-auth);
+      user-select: none;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-screen.kb-open .sim-keyboard {
+      height: 265px;
+    }
+
+    .kb-toolbar {
+      height: 36px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+      flex-shrink: 0;
+    }
+
+    .kb-rows {
+      flex: 1;
+      padding: 8px 6px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+    }
+
+    .kb-row {
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .kb-key {
+      height: 41px;
+      min-width: 31px;
+      flex: 1;
+      border: none;
+      border-radius: 8px;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 1px 1.5px rgba(15, 23, 42, 0.16);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 70ms ease, background 70ms ease;
+    }
+
+    .kb-key:active {
+      transform: scale(0.92);
+      background: #dbe3ec;
+    }
+
+    .kb-key-fn {
+      background: #d5dce4;
+      color: #334155;
+      flex: 1.45;
+      font-size: 13px;
+    }
+
+    .kb-key-space {
+      flex: 4.5;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #64748b;
+    }
+
+    .kb-key-action {
+      flex: 1.85;
+      background: linear-gradient(135deg, #00518a 0%, #006aa8 100%);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .kb-key-action:active {
+      background: #004270;
+    }
+
+    /* In-phone Toast */
+    .phone-toast {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 72px;
+      z-index: 30;
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #ffffff;
+      background: #0f172a;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 200ms ease, transform 200ms ease, bottom var(--dur-auth) var(--ease-auth);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .phone-screen.kb-open .phone-toast {
+      bottom: 335px;
+    }
+
+    .phone-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Top Controls Bar -->
+  <header class="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Brand Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-center shrink-0">
+          <svg width="24" height="24" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+            <rect x="20" y="6" width="8" height="36" rx="4" fill="#00518a"/>
+            <rect x="6" y="20" width="36" height="8" rx="4" fill="#0083bf"/>
+            <path d="M27 21C27 13 33 8 40 8C40 15 35 21 27 21Z" fill="#57c1e9"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold text-primary leading-tight">
+            IbnSina Pharma — Keyboard-Aware Auth Preview
+          </h1>
+          <p class="text-xs font-semibold text-inkMuted">
+            Morphing Header + Pinned CTA Bar + Simulated One UI Keyboard
+          </p>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- View Mode -->
+        <div class="inline-flex bg-slate-100 p-1 rounded-full border border-slate-200">
+          <button
+            id="ctrl-view-interactive"
+            type="button"
+            onclick="setViewMode('interactive')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all bg-white text-primary shadow-sm"
+          >
+            Interactive
+          </button>
+          <button
+            id="ctrl-view-side"
+            type="button"
+            onclick="setViewMode('side')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all text-slate-500 hover:text-slate-800"
+          >
+            Side by Side (Closed vs Keyboard Open)
+          </button>
+        </div>
+
+        <!-- Simulate Keyboard Button (Interactive Mode Only) -->
+        <button
+          id="ctrl-sim-kb"
+          type="button"
+          onclick="toggleInteractiveKeyboard()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-extrabold border transition-all bg-white text-primary border-primary/25 hover:bg-sky-50 shadow-sm"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="5" width="20" height="14" rx="2"/>
+            <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10"/>
+          </svg>
+          <span id="ctrl-sim-kb-label">Simulate Keyboard: OFF</span>
+        </button>
+
+        <!-- Quick Tab Sync (Side by Side Mode Only) -->
+        <div id="ctrl-side-tabs" class="hidden inline-flex bg-slate-100 p-1 rounded-full border border-slate-200">
+          <button
+            id="ctrl-tab-signin"
+            type="button"
+            onclick="syncAllTabs('signin')"
+            class="px-3 py-1.5 rounded-full text-xs font-extrabold transition-all bg-white text-primary shadow-sm"
+          >
+            Sign In
+          </button>
+          <button
+            id="ctrl-tab-signup"
+            type="button"
+            onclick="syncAllTabs('signup')"
+            class="px-3 py-1.5 rounded-full text-xs font-bold transition-all text-slate-500 hover:text-slate-800"
+          >
+            Sign Up
+          </button>
+        </div>
+
+        <!-- Entry Mode Toggle -->
+        <div class="inline-flex bg-slate-100 p-1 rounded-full border border-slate-200">
+          <button
+            id="ctrl-entry-tab"
+            type="button"
+            onclick="setEntryMode('tab')"
+            class="px-3 py-1.5 rounded-full text-xs font-extrabold transition-all bg-white text-primary shadow-sm"
+          >
+            From Tab (Back shown)
+          </button>
+          <button
+            id="ctrl-entry-first"
+            type="button"
+            onclick="setEntryMode('first')"
+            class="px-3 py-1.5 rounded-full text-xs font-bold transition-all text-slate-500 hover:text-slate-800"
+          >
+            First Launch (No Back)
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Preview Stage -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-7 flex flex-col items-center">
+    <div id="phones-stage" class="flex flex-wrap items-start justify-center gap-8"></div>
+  </main>
+
+  <script>
+    // Application State
+    const appState = {
+      viewMode: 'interactive', // 'interactive' | 'side'
+      entryMode: 'tab',        // 'tab' | 'first'
+      activeTab: 'signin',     // 'signin' | 'signup'
+      kbOpen: false,           // Interactive mode keyboard state
+    };
+
+    // Track focused input per phone for simulated keyboard typing & Next/Done
+    const focusedInputMap = {};
+    const toastTimers = {};
+
+    // ============================================================
+    // TOP CONTROLS HANDLERS
+    // ============================================================
+    function setViewMode(mode) {
+      appState.viewMode = mode;
+      updateControlStyles();
+      renderStage();
+    }
+
+    function setEntryMode(mode) {
+      appState.entryMode = mode;
+      updateControlStyles();
+      renderStage();
+    }
+
+    function syncAllTabs(tab) {
+      appState.activeTab = tab;
+      updateControlStyles();
+      if (appState.viewMode === 'interactive') {
+        applyTabToPhone('main', tab);
+      } else {
+        applyTabToPhone('closed', tab);
+        applyTabToPhone('open', tab);
+      }
+    }
+
+    function toggleInteractiveKeyboard(forceState) {
+      if (appState.viewMode !== 'interactive') return;
+      const next = typeof forceState === 'boolean' ? forceState : !appState.kbOpen;
+      appState.kbOpen = next;
+      const screen = document.getElementById('screen-main');
+      if (screen) {
+        screen.classList.toggle('kb-open', next);
+        if (!next) {
+          clearFocusedInput('main');
+        } else if (!focusedInputMap['main']) {
+          focusFirstInput('main');
+        }
+        updateActionKeyLabel('main');
+      }
+      updateControlStyles();
+    }
+
+    function updateControlStyles() {
+      const activePill = 'bg-white text-primary shadow-sm font-extrabold';
+      const idlePill = 'bg-transparent text-slate-500 hover:text-slate-800 font-bold shadow-none';
+
+      document.getElementById('ctrl-view-interactive').className =
+        `px-3.5 py-1.5 rounded-full text-xs transition-all ${appState.viewMode === 'interactive' ? activePill : idlePill}`;
+      document.getElementById('ctrl-view-side').className =
+        `px-3.5 py-1.5 rounded-full text-xs transition-all ${appState.viewMode === 'side' ? activePill : idlePill}`;
+
+      document.getElementById('ctrl-entry-tab').className =
+        `px-3 py-1.5 rounded-full text-xs transition-all ${appState.entryMode === 'tab' ? activePill : idlePill}`;
+      document.getElementById('ctrl-entry-first').className =
+        `px-3 py-1.5 rounded-full text-xs transition-all ${appState.entryMode === 'first' ? activePill : idlePill}`;
+
+      document.getElementById('ctrl-tab-signin').className =
+        `px-3 py-1.5 rounded-full text-xs transition-all ${appState.activeTab === 'signin' ? activePill : idlePill}`;
+      document.getElementById('ctrl-tab-signup').className =
+        `px-3 py-1.5 rounded-full text-xs transition-all ${appState.activeTab === 'signup' ? activePill : idlePill}`;
+
+      const simBtn = document.getElementById('ctrl-sim-kb');
+      const simLabel = document.getElementById('ctrl-sim-kb-label');
+      const sideTabs = document.getElementById('ctrl-side-tabs');
+
+      if (appState.viewMode === 'interactive') {
+        simBtn.classList.remove('hidden');
+        sideTabs.classList.add('hidden');
+        simLabel.textContent = appState.kbOpen ? 'Simulate Keyboard: ON' : 'Simulate Keyboard: OFF';
+        simBtn.className = appState.kbOpen
+          ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-extrabold border transition-all bg-primary text-white border-primary shadow-sm'
+          : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-extrabold border transition-all bg-white text-primary border-primary/25 hover:bg-sky-50 shadow-sm';
+      } else {
+        simBtn.classList.add('hidden');
+        sideTabs.classList.remove('hidden');
+      }
+    }
+
+    // ============================================================
+    // PHONE MARKUP BUILDER
+    // ============================================================
+    function buildPhoneHTML(phoneId, isKbOpen, labelText, isInteractive) {
+      const showBack = appState.entryMode === 'tab';
+      const isSignIn = appState.activeTab === 'signin';
+      const subtitle = isSignIn
+        ? 'Welcome back — sign in to continue'
+        : 'Create your account to order & track deliveries';
+      const ctaText = isSignIn ? 'Sign In' : 'Create account';
+
+      return `
+        <div class="flex flex-col items-center gap-2.5">
+          ${labelText ? `<span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">${labelText}</span>` : ''}
+          <div class="phone-frame">
+            <div id="screen-${phoneId}" class="phone-screen ${isKbOpen ? 'kb-open' : ''}">
+
+              <!-- 1. COLLAPSIBLE BLUE GRADIENT HEADER -->
+              <div
+                class="auth-header"
+                onclick="handleHeaderClick('${phoneId}', ${isInteractive})"
+                title="${isInteractive ? 'Tap header to dismiss keyboard' : ''}"
+              >
+                <!-- Status Bar (36px) -->
+                <div class="h-[36px] px-5 flex items-center justify-between text-white text-[12px] font-bold">
+                  <span>9:41</span>
+                  <div class="w-3.5 h-3.5 rounded-full bg-[#09131e]/85"></div>
+                  <div class="flex items-center gap-1.5">
+                    <!-- Signal SVG -->
+                    <svg width="14" height="11" viewBox="0 0 16 12" fill="currentColor" aria-hidden="true">
+                      <rect x="0" y="8" width="2.6" height="4" rx="1"/>
+                      <rect x="4.2" y="5.5" width="2.6" height="6.5" rx="1"/>
+                      <rect x="8.4" y="3" width="2.6" height="9" rx="1"/>
+                      <rect x="12.6" y="0.5" width="2.6" height="11.5" rx="1"/>
+                    </svg>
+                    <!-- Wi-Fi SVG -->
+                    <svg width="14" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                      <path d="M1.5 4.2C5.2 1 10.8 1 14.5 4.2"/>
+                      <path d="M4.3 7C6.4 5.2 9.6 5.2 11.7 7"/>
+                      <circle cx="8" cy="10.2" r="1.1" fill="currentColor" stroke="none"/>
+                    </svg>
+                    <!-- Battery SVG -->
+                    <svg width="20" height="11" viewBox="0 0 22 12" fill="none" aria-hidden="true">
+                      <rect x="0.8" y="1" width="17.5" height="10" rx="2.5" stroke="currentColor" stroke-width="1.4"/>
+                      <rect x="2.6" y="2.8" width="13.5" height="6.4" rx="1.2" fill="currentColor"/>
+                      <path d="M20.2 4.2V7.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    </svg>
+                  </div>
+                </div>
+
+                <!-- Optional Top-Left Translucent Circular Back Button -->
+                ${showBack ? `
+                  <button
+                    type="button"
+                    class="header-back-btn"
+                    onclick="event.stopPropagation(); showToast('${phoneId}', 'Popped Auth screen (Back)');"
+                    aria-label="Go back"
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M15 18l-6-6 6-6"/>
+                    </svg>
+                  </button>
+                ` : ''}
+
+                <!-- Morphing Logo Tile (76x76 stacked -> 34x34 horizontal) -->
+                <div class="brand-logo-tile">
+                  <svg class="brand-logo-svg" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                    <rect x="20" y="5" width="8" height="38" rx="4" fill="#00518a"/>
+                    <rect x="5" y="20" width="38" height="8" rx="4" fill="#0083bf"/>
+                    <path d="M26 22C26 13.5 32.5 7 41 7C41 15.5 34.5 22 26 22Z" fill="#57c1e9"/>
+                  </svg>
+                </div>
+
+                <!-- Morphing Brand Title (22px stacked -> 17px horizontal) -->
+                <h2 class="brand-title">IbnSina Pharma</h2>
+
+                <!-- Contextual Subtitle (fades out when keyboard opens) -->
+                <p id="subtitle-${phoneId}" class="brand-subtitle">${subtitle}</p>
+              </div>
+
+              <!-- 2. WHITE ROUNDED SHEET -->
+              <div class="auth-sheet">
+                <!-- Scrollable Form Body -->
+                <div id="scroll-${phoneId}" class="sheet-scroll">
+                  <!-- Pill-Shaped 2-Tab Switcher -->
+                  <div class="seg-track">
+                    <div
+                      id="seg-pill-${phoneId}"
+                      class="seg-pill"
+                      style="transform: translateX(${isSignIn ? '0%' : '100%'});"
+                    ></div>
+                    <button
+                      id="tab-btn-signin-${phoneId}"
+                      type="button"
+                      class="seg-btn ${isSignIn ? 'text-primary font-extrabold' : 'text-inkMuted font-bold'}"
+                      onclick="handleTabClick('${phoneId}', 'signin')"
+                    >
+                      Sign In
+                    </button>
+                    <button
+                      id="tab-btn-signup-${phoneId}"
+                      type="button"
+                      class="seg-btn ${!isSignIn ? 'text-primary font-extrabold' : 'text-inkMuted font-bold'}"
+                      onclick="handleTabClick('${phoneId}', 'signup')"
+                    >
+                      Sign Up
+                    </button>
+                  </div>
+
+                  <!-- SIGN IN FIELDS -->
+                  <div id="fields-signin-${phoneId}" class="mt-5 space-y-4 ${isSignIn ? 'block' : 'hidden'}">
+                    <div>
+                      <label class="block text-[13px] font-bold text-ink mb-1.5 ml-1">Email</label>
+                      <div class="field-box">
+                        <svg class="w-[18px] h-[18px] text-slate-400 mr-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <rect x="2" y="4" width="20" height="16" rx="2"/>
+                          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                        </svg>
+                        <input
+                          id="in-signin-email-${phoneId}"
+                          data-phone="${phoneId}"
+                          data-form="signin"
+                          data-order="0"
+                          type="email"
+                          placeholder="Enter your email"
+                          onfocus="handleInputFocus('${phoneId}', this, ${isInteractive})"
+                          class="field-input"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label class="block text-[13px] font-bold text-ink mb-1.5 ml-1">Password</label>
+                      <div class="field-box">
+                        <svg class="w-[18px] h-[18px] text-slate-400 mr-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <rect x="3" y="11" width="18" height="11" rx="2"/>
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                        <input
+                          id="in-signin-pass-${phoneId}"
+                          data-phone="${phoneId}"
+                          data-form="signin"
+                          data-order="1"
+                          type="password"
+                          placeholder="Enter your password"
+                          onfocus="handleInputFocus('${phoneId}', this, ${isInteractive})"
+                          class="field-input"
+                        />
+                        <button
+                          type="button"
+                          onclick="togglePassword('in-signin-pass-${phoneId}', this)"
+                          aria-label="Toggle password visibility"
+                          class="w-9 h-9 -mr-1.5 rounded-full flex items-center justify-center text-slate-400 hover:text-primary shrink-0"
+                        >
+                          ${eyeOpenSVG()}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- SIGN UP FIELDS -->
+                  <div id="fields-signup-${phoneId}" class="mt-4 space-y-3.5 ${!isSignIn ? 'block' : 'hidden'}">
+                    <div>
+                      <label class="block text-[13px] font-bold text-ink mb-1 ml-1">Full name</label>
+                      <div class="field-box">
+                        <svg class="w-[18px] h-[18px] text-slate-400 mr-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="8" r="4"/>
+                          <path d="M20 21a8 8 0 1 0-16 0"/>
+                        </svg>
+                        <input
+                          id="in-signup-name-${phoneId}"
+                          data-phone="${phoneId}"
+                          data-form="signup"
+                          data-order="0"
+                          type="text"
+                          placeholder="Enter your name"
+                          onfocus="handleInputFocus('${phoneId}', this, ${isInteractive})"
+                          class="field-input"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label class="block text-[13px] font-bold text-ink mb-1 ml-1">Email</label>
+                      <div class="field-box">
+                        <svg class="w-[18px] h-[18px] text-slate-400 mr-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <rect x="2" y="4" width="20" height="16" rx="2"/>
+                          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                        </svg>
+                        <input
+                          id="in-signup-email-${phoneId}"
+                          data-phone="${phoneId}"
+                          data-form="signup"
+                          data-order="1"
+                          type="email"
+                          placeholder="Enter your email"
+                          onfocus="handleInputFocus('${phoneId}', this, ${isInteractive})"
+                          class="field-input"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label class="block text-[13px] font-bold text-ink mb-1 ml-1">Phone (Optional)</label>
+                      <div class="field-box">
+                        <svg class="w-[18px] h-[18px] text-slate-400 mr-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+                        </svg>
+                        <input
+                          id="in-signup-phone-${phoneId}"
+                          data-phone="${phoneId}"
+                          data-form="signup"
+                          data-order="2"
+                          type="tel"
+                          placeholder="Enter your phone number"
+                          oninput="this.value = this.value.replace(/\\D/g, '').slice(0, 11)"
+                          onfocus="handleInputFocus('${phoneId}', this, ${isInteractive})"
+                          class="field-input"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label class="block text-[13px] font-bold text-ink mb-1 ml-1">Password</label>
+                      <div class="field-box">
+                        <svg class="w-[18px] h-[18px] text-slate-400 mr-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <rect x="3" y="11" width="18" height="11" rx="2"/>
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                        <input
+                          id="in-signup-pass-${phoneId}"
+                          data-phone="${phoneId}"
+                          data-form="signup"
+                          data-order="3"
+                          type="password"
+                          placeholder="Enter your password"
+                          onfocus="handleInputFocus('${phoneId}', this, ${isInteractive})"
+                          class="field-input"
+                        />
+                        <button
+                          type="button"
+                          onclick="togglePassword('in-signup-pass-${phoneId}', this)"
+                          aria-label="Toggle password visibility"
+                          class="w-9 h-9 -mr-1.5 rounded-full flex items-center justify-center text-slate-400 hover:text-primary shrink-0"
+                        >
+                          ${eyeOpenSVG()}
+                        </button>
+                      </div>
+                      <p class="mt-1.5 ml-1 text-[11.5px] font-semibold text-inkMuted leading-snug">
+                        At least 8 characters with uppercase, lowercase, and a number
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- Scrollable Skip Link (only visible inside scroll area when keyboard is open) -->
+                  <div class="scroll-skip-wrap">
+                    <button
+                      type="button"
+                      onclick="showToast('${phoneId}', 'Skipped — navigating to Home (Tab 0)')"
+                      class="h-10 px-3 rounded-full text-[13.5px] font-bold text-primary hover:bg-sky-50 inline-flex items-center gap-1 transition-colors"
+                    >
+                      <span>Skip and browse products</span>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 12h14M13 5l7 7-7 7"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- PINNED BOTTOM CTA BAR (always visible above keyboard) -->
+                <div class="pinned-cta-bar">
+                  <button
+                    id="cta-btn-${phoneId}"
+                    type="button"
+                    class="cta-primary-btn"
+                    onclick="handleCtaSubmit('${phoneId}')"
+                  >
+                    ${ctaText}
+                  </button>
+
+                  <!-- Skip Link in Footer (visible when keyboard is closed, collapses smoothly when open) -->
+                  <div class="footer-skip-wrap">
+                    <button
+                      type="button"
+                      onclick="showToast('${phoneId}', 'Skipped — navigating to Home (Tab 0)')"
+                      class="h-10 px-3 rounded-full text-[13.5px] font-bold text-primary hover:bg-sky-50 inline-flex items-center gap-1 transition-colors"
+                    >
+                      <span>Skip and browse products</span>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 12h14M13 5l7 7-7 7"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. SIMULATED ONE UI KEYBOARD -->
+              <div class="sim-keyboard">
+                <div class="kb-toolbar">
+                  <div class="flex items-center gap-3 text-slate-500">
+                    <span class="text-[11px] font-extrabold tracking-wide uppercase text-slate-400">One UI Keyboard</span>
+                  </div>
+                  <button
+                    type="button"
+                    onclick="handleDismissKeyboard('${phoneId}', ${isInteractive})"
+                    aria-label="Dismiss keyboard"
+                    class="w-8 h-7 rounded-lg hover:bg-slate-300/60 flex items-center justify-center text-slate-600 transition-colors"
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6"/>
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="kb-rows">
+                  <!-- Row 1 -->
+                  <div class="kb-row">
+                    ${['q','w','e','r','t','y','u','i','o','p'].map(k =>
+                      `<button type="button" class="kb-key" onmousedown="event.preventDefault()" onclick="handleKbChar('${phoneId}', '${k}')">${k}</button>`
+                    ).join('')}
+                  </div>
+                  <!-- Row 2 -->
+                  <div class="kb-row px-3">
+                    ${['a','s','d','f','g','h','j','k','l'].map(k =>
+                      `<button type="button" class="kb-key" onmousedown="event.preventDefault()" onclick="handleKbChar('${phoneId}', '${k}')">${k}</button>`
+                    ).join('')}
+                  </div>
+                  <!-- Row 3 -->
+                  <div class="kb-row">
+                    <button type="button" class="kb-key kb-key-fn" onmousedown="event.preventDefault()" aria-label="Shift">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 4 4 13h5v7h6v-7h5L12 4Z"/>
+                      </svg>
+                    </button>
+                    ${['z','x','c','v','b','n','m'].map(k =>
+                      `<button type="button" class="kb-key" onmousedown="event.preventDefault()" onclick="handleKbChar('${phoneId}', '${k}')">${k}</button>`
+                    ).join('')}
+                    <button type="button" class="kb-key kb-key-fn" onmousedown="event.preventDefault()" onclick="handleKbBackspace('${phoneId}')" aria-label="Backspace">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Z"/>
+                        <path d="m18 9-6 6M12 9l6 6"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <!-- Row 4 -->
+                  <div class="kb-row">
+                    <button type="button" class="kb-key kb-key-fn" onmousedown="event.preventDefault()" onclick="handleKbChar('${phoneId}', '@')">!#1</button>
+                    <button type="button" class="kb-key kb-key-space" onmousedown="event.preventDefault()" onclick="handleKbChar('${phoneId}', ' ')">English</button>
+                    <button type="button" class="kb-key kb-key-fn" style="flex:0.9" onmousedown="event.preventDefault()" onclick="handleKbChar('${phoneId}', '.')">.</button>
+                    <button
+                      id="kb-action-${phoneId}"
+                      type="button"
+                      class="kb-key kb-key-action"
+                      onmousedown="event.preventDefault()"
+                      onclick="handleKbAction('${phoneId}', ${isInteractive})"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- In-phone Toast -->
+              <div id="toast-${phoneId}" class="phone-toast">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#57c1e9" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="m9 12 2 2 4-4"/>
+                </svg>
+                <span id="toast-msg-${phoneId}"></span>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function eyeOpenSVG() {
+      return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>`;
+    }
+
+    function eyeOffSVG() {
+      return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+        <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+        <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+        <line x1="2" y1="2" x2="22" y2="22"/>
+      </svg>`;
+    }
+
+    // ============================================================
+    // RENDER & INTERACTION LOGIC
+    // ============================================================
+    function renderStage() {
+      const stage = document.getElementById('phones-stage');
+      if (appState.viewMode === 'interactive') {
+        stage.innerHTML = buildPhoneHTML('main', appState.kbOpen, '', true);
+        updateActionKeyLabel('main');
+      } else {
+        stage.innerHTML =
+          buildPhoneHTML('closed', false, 'Keyboard Closed (Resting)', false) +
+          buildPhoneHTML('open', true, 'Keyboard Open (Collapsed Header + Pinned CTA)', false);
+        updateActionKeyLabel('open');
+      }
+    }
+
+    function handleTabClick(phoneId, tab) {
+      appState.activeTab = tab;
+      updateControlStyles();
+      if (appState.viewMode === 'side') {
+        applyTabToPhone('closed', tab);
+        applyTabToPhone('open', tab);
+      } else {
+        applyTabToPhone(phoneId, tab);
+      }
+    }
+
+    function applyTabToPhone(phoneId, tab) {
+      const isSignIn = tab === 'signin';
+      const pill = document.getElementById(`seg-pill-${phoneId}`);
+      const btnIn = document.getElementById(`tab-btn-signin-${phoneId}`);
+      const btnUp = document.getElementById(`tab-btn-signup-${phoneId}`);
+      const fieldsIn = document.getElementById(`fields-signin-${phoneId}`);
+      const fieldsUp = document.getElementById(`fields-signup-${phoneId}`);
+      const subtitle = document.getElementById(`subtitle-${phoneId}`);
+      const ctaBtn = document.getElementById(`cta-btn-${phoneId}`);
+      const scrollArea = document.getElementById(`scroll-${phoneId}`);
+
+      if (!pill) return;
+
+      pill.style.transform = isSignIn ? 'translateX(0%)' : 'translateX(100%)';
+      btnIn.className = `seg-btn ${isSignIn ? 'text-primary font-extrabold' : 'text-inkMuted font-bold'}`;
+      btnUp.className = `seg-btn ${!isSignIn ? 'text-primary font-extrabold' : 'text-inkMuted font-bold'}`;
+
+      fieldsIn.classList.toggle('hidden', !isSignIn);
+      fieldsUp.classList.toggle('hidden', isSignIn);
+
+      subtitle.textContent = isSignIn
+        ? 'Welcome back — sign in to continue'
+        : 'Create your account to order & track deliveries';
+      ctaBtn.textContent = isSignIn ? 'Sign In' : 'Create account';
+
+      if (scrollArea) scrollArea.scrollTop = 0;
+
+      // Keep focus aligned if keyboard is open
+      const screen = document.getElementById(`screen-${phoneId}`);
+      if (screen && screen.classList.contains('kb-open')) {
+        focusFirstInput(phoneId);
+      }
+      updateActionKeyLabel(phoneId);
+    }
+
+    function getActiveInputs(phoneId) {
+      const form = appState.activeTab;
+      return Array.from(
+        document.querySelectorAll(`input[data-phone="${phoneId}"][data-form="${form}"]`)
+      );
+    }
+
+    function focusFirstInput(phoneId) {
+      const inputs = getActiveInputs(phoneId);
+      if (inputs.length > 0) {
+        setFocusedInput(phoneId, inputs[0]);
+      }
+    }
+
+    function setFocusedInput(phoneId, inputEl) {
+      clearFocusedInput(phoneId);
+      focusedInputMap[phoneId] = inputEl;
+      if (inputEl && inputEl.parentElement) {
+        inputEl.parentElement.classList.add('is-focused');
+      }
+      updateActionKeyLabel(phoneId);
+    }
+
+    function clearFocusedInput(phoneId) {
+      const prev = focusedInputMap[phoneId];
+      if (prev && prev.parentElement) {
+        prev.parentElement.classList.remove('is-focused');
+      }
+      if (prev && document.activeElement === prev) {
+        prev.blur();
+      }
+      focusedInputMap[phoneId] = null;
+    }
+
+    function handleInputFocus(phoneId, inputEl, isInteractive) {
+      setFocusedInput(phoneId, inputEl);
+      if (isInteractive && !appState.kbOpen) {
+        appState.kbOpen = true;
+        const screen = document.getElementById(`screen-${phoneId}`);
+        if (screen) screen.classList.add('kb-open');
+        updateControlStyles();
+      }
+      setTimeout(() => {
+        inputEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 120);
+    }
+
+    function handleHeaderClick(phoneId, isInteractive) {
+      if (isInteractive && appState.kbOpen) {
+        toggleInteractiveKeyboard(false);
+      }
+    }
+
+    function handleDismissKeyboard(phoneId, isInteractive) {
+      if (isInteractive) {
+        toggleInteractiveKeyboard(false);
+      } else {
+        showToast(phoneId, 'Dismiss button closes keyboard in Interactive mode');
+      }
+    }
+
+    function updateActionKeyLabel(phoneId) {
+      const actionBtn = document.getElementById(`kb-action-${phoneId}`);
+      if (!actionBtn) return;
+      const inputs = getActiveInputs(phoneId);
+      const current = focusedInputMap[phoneId];
+      const idx = inputs.indexOf(current);
+      const isLast = idx === inputs.length - 1 && idx !== -1;
+      actionBtn.textContent = isLast ? 'Done' : 'Next';
+    }
+
+    function handleKbChar(phoneId, char) {
+      let input = focusedInputMap[phoneId];
+      if (!input) {
+        focusFirstInput(phoneId);
+        input = focusedInputMap[phoneId];
+      }
+      if (!input) return;
+
+      if (input.type === 'tel') {
+        if (!/\d/.test(char)) return;
+        input.value = (input.value + char).slice(0, 11);
+      } else {
+        input.value += char;
+      }
+      input.focus();
+    }
+
+    function handleKbBackspace(phoneId) {
+      const input = focusedInputMap[phoneId];
+      if (!input) return;
+      input.value = input.value.slice(0, -1);
+      input.focus();
+    }
+
+    function handleKbAction(phoneId, isInteractive) {
+      const inputs = getActiveInputs(phoneId);
+      const current = focusedInputMap[phoneId];
+      const idx = inputs.indexOf(current);
+
+      if (idx !== -1 && idx < inputs.length - 1) {
+        const nextInput = inputs[idx + 1];
+        nextInput.focus();
+        setFocusedInput(phoneId, nextInput);
+        nextInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else {
+        if (isInteractive) {
+          toggleInteractiveKeyboard(false);
+        } else {
+          clearFocusedInput(phoneId);
+        }
+      }
+    }
+
+    function togglePassword(inputId, btn) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.innerHTML = eyeOffSVG();
+      } else {
+        input.type = 'password';
+        btn.innerHTML = eyeOpenSVG();
+      }
+    }
+
+    function handleCtaSubmit(phoneId) {
+      const label = appState.activeTab === 'signin'
+        ? 'Sign In submitted (POST /api/Auth/login)'
+        : 'Account created (POST /api/Auth/register)';
+      showToast(phoneId, label);
+    }
+
+    function showToast(phoneId, msg) {
+      const toast = document.getElementById(`toast-${phoneId}`);
+      const text = document.getElementById(`toast-msg-${phoneId}`);
+      if (!toast || !text) return;
+      text.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimers[phoneId]);
+      toastTimers[phoneId] = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2200);
+    }
+
+    // Initial render
+    updateControlStyles();
+    renderStage();
+  </script>
+</body>
+</html>

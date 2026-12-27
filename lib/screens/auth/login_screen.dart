@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -23,8 +25,9 @@ enum AuthTab { signIn, signUp }
 /// Typed outcome returned when [LoginScreen] is pushed from inside the app.
 enum AuthResult { authenticated, browseHome, cancelled }
 
-/// Unified Auth screen combining Sign In and Sign Up inside a blue gradient
-/// brand header and a full-bleed white rounded sheet with sliding segmented tabs.
+/// Unified Auth screen combining Sign In and Sign Up inside a keyboard-aware
+/// collapsible blue gradient header, a scrollable white rounded sheet with
+/// sliding segmented tabs, and a pinned bottom CTA bar that stays above the keyboard.
 ///
 /// Works both on first launch after Onboarding ([fromOnboarding] = true) and when
 /// pushed from Guest mode ([fromOnboarding] = false), returning an [AuthResult]
@@ -197,6 +200,10 @@ class _LoginScreenState extends State<LoginScreen> {
         ? 'Sign in to manage your cart and orders'
         : 'Create an account to shop and track orders';
 
+    // Only subscribe to viewInsets so unrelated MediaQuery changes do not rebuild.
+    final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -210,164 +217,108 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Scaffold(
           backgroundColor: AppColors.surface,
           resizeToAvoidBottomInset: true,
-          body: Stack(
-            children: [
-              // Overscroll backing: blue gradient behind the top bounce, solid white behind the bottom bounce.
-              const Positioned.fill(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: AppGradients.primary,
+          body: DecoratedBox(
+            decoration: const BoxDecoration(gradient: AppGradients.primary),
+            child: Stack(
+              children: [
+                // Subtle sky glow on the top-right of the gradient header.
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(0.84, -0.76),
+                          radius: 0.9,
+                          colors: [
+                            AppColors.sky.withValues(alpha: 0.20),
+                            AppColors.sky.withValues(alpha: 0.0),
+                          ],
                         ),
-                        child: SizedBox.expand(),
                       ),
                     ),
-                    Expanded(
-                      child: ColoredBox(
-                        color: AppColors.surface,
-                        child: SizedBox.expand(),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  return SingleChildScrollView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: constraints.maxHeight,
-                      ),
-                      child: IntrinsicHeight(
-                        child: DecoratedBox(
-                          decoration: const BoxDecoration(
-                            gradient: AppGradients.primary,
-                          ),
-                          child: Stack(
-                            children: [
-                              // Subtle sky wash matching the preview's gradient header glow.
-                              Positioned.fill(
-                                child: IgnorePointer(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: RadialGradient(
-                                        center: const Alignment(0.84, -0.76),
-                                        radius: 0.9,
-                                        colors: [
-                                          AppColors.sky.withValues(alpha: 0.20),
-                                          AppColors.sky.withValues(alpha: 0.0),
-                                        ],
-                                      ),
+                TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: isKeyboardOpen ? 1.0 : 0.0),
+                  duration: disableAnimations
+                      ? Duration.zero
+                      : const Duration(milliseconds: 250),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, collapseT, _) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _CollapsibleAuthHeader(
+                          collapseT: collapseT,
+                          showBackButton: !widget.fromOnboarding,
+                          subtitle: subtitle,
+                          onBack: _onBack,
+                        ),
+                        Expanded(
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(AppRadius.large),
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    keyboardDismissBehavior:
+                                        ScrollViewKeyboardDismissBehavior
+                                            .onDrag,
+                                    padding: const EdgeInsets.fromLTRB(
+                                      AppSpace.l,
+                                      AppSpace.l,
+                                      AppSpace.l,
+                                      AppSpace.m,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        _AuthTabSwitcher(
+                                          activeTab: _activeTab,
+                                          onSelected: _selectTab,
+                                        ),
+                                        const SizedBox(height: AppSpace.l),
+                                        if (isSignIn)
+                                          _buildSignInForm()
+                                        else
+                                          _buildSignUpForm(),
+                                        const SizedBox(height: AppSpace.s),
+                                        _buildSkipButton(),
+                                      ],
                                     ),
                                   ),
                                 ),
-                              ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  _buildHeader(subtitle),
-                                  Expanded(
-                                    child: Container(
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.surface,
-                                        borderRadius: BorderRadius.vertical(
-                                          top: Radius.circular(AppRadius.large),
-                                        ),
-                                      ),
-                                      child: SafeArea(
-                                        top: false,
-                                        child: Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            AppSpace.l,
-                                            AppSpace.l,
-                                            AppSpace.l,
-                                            AppSpace.xl,
-                                          ),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              _AuthTabSwitcher(
-                                                activeTab: _activeTab,
-                                                onSelected: _selectTab,
-                                              ),
-                                              const SizedBox(
-                                                height: AppSpace.l,
-                                              ),
-                                              if (isSignIn)
-                                                _buildSignInForm()
-                                              else
-                                                _buildSignUpForm(),
-                                              const SizedBox(
-                                                height: AppSpace.s,
-                                              ),
-                                              _buildSkipButton(),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                _PinnedCtaBar(
+                                  collapseT: collapseT,
+                                  isKeyboardOpen: isKeyboardOpen,
+                                  label:
+                                      isSignIn ? 'Sign In' : 'Create account',
+                                  isLoading: _isSubmitting,
+                                  onPressed: _isSubmitting
+                                      ? null
+                                      : (isSignIn
+                                          ? _submitSignIn
+                                          : _submitSignUp),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(String subtitle) {
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.l,
-          AppSpace.s,
-          AppSpace.l,
-          AppSpace.xl,
-        ),
-        child: Column(
-          children: [
-            if (!widget.fromOnboarding)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: _HeaderBackButton(onTap: _onBack),
-              )
-            else
-              const SizedBox(height: AppSpace.m),
-            const AppLogoTile(
-              size: 76,
-              padding: AppSpace.s,
-              radius: AppRadius.medium,
-            ),
-            const SizedBox(height: AppSpace.m),
-            Text(
-              'IbnSina Pharma',
-              style: AppText.title.copyWith(color: AppColors.surface),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              subtitle,
-              style: AppText.body.copyWith(
-                color: AppColors.surface.withValues(alpha: 0.90),
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
         ),
       ),
     );
@@ -415,12 +366,6 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: AppSpace.m),
             _ErrorBanner(message: _errorMessage!),
           ],
-          const SizedBox(height: AppSpace.l),
-          AppButton(
-            label: 'Sign In',
-            isLoading: _isSubmitting,
-            onPressed: _isSubmitting ? null : _submitSignIn,
-          ),
         ],
       ),
     );
@@ -506,12 +451,6 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: AppSpace.m),
             _ErrorBanner(message: _errorMessage!),
           ],
-          const SizedBox(height: AppSpace.l),
-          AppButton(
-            label: 'Create account',
-            isLoading: _isSubmitting,
-            onPressed: _isSubmitting ? null : _submitSignUp,
-          ),
         ],
       ),
     );
@@ -534,9 +473,13 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              'Skip and browse products',
-              style: AppText.label.copyWith(color: AppColors.primary),
+            Flexible(
+              child: Text(
+                'Skip and browse products',
+                style: AppText.label.copyWith(color: AppColors.primary),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             const SizedBox(width: AppSpace.xs),
             const Icon(
@@ -545,6 +488,230 @@ class _LoginScreenState extends State<LoginScreen> {
               color: AppColors.primary,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Morphs smoothly between the expanded stacked brand header ([collapseT] = 0)
+/// and the compact single-row app bar ([collapseT] = 1) when the keyboard opens.
+class _CollapsibleAuthHeader extends StatelessWidget {
+  const _CollapsibleAuthHeader({
+    required this.collapseT,
+    required this.showBackButton,
+    required this.subtitle,
+    required this.onBack,
+  });
+
+  static const double _expandedContentHeight = 200;
+  static const double _collapsedContentHeight =
+      AppSpace.s + AppSpace.touchTarget + AppSpace.s; // 64px
+  static const double _expandedLogoSize = 76;
+  static const double _compactLogoSize = 34;
+  static const double _compactRowGap = AppSpace.m - 2; // 10px
+  static const double _backCenterY = AppSpace.s + AppSpace.touchTarget / 2; // 32px
+  static const double _expandedLogoCenterY = 20 + _expandedLogoSize / 2; // 58px
+  static const double _expandedTitleCenterY = 122;
+
+  final double collapseT;
+  final bool showBackButton;
+  final String subtitle;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    final contentHeight =
+        lerpDouble(_expandedContentHeight, _collapsedContentHeight, collapseT)!;
+
+    final expandedTitleStyle = AppText.title.copyWith(color: AppColors.surface);
+    final compactTitleStyle =
+        AppText.heading.copyWith(color: AppColors.surface);
+    final titleStyle =
+        TextStyle.lerp(expandedTitleStyle, compactTitleStyle, collapseT)!;
+
+    final logoSize =
+        lerpDouble(_expandedLogoSize, _compactLogoSize, collapseT)!;
+    final logoPadding = lerpDouble(AppSpace.s, AppSpace.xs, collapseT)!;
+    final logoRadius =
+        lerpDouble(AppRadius.medium, AppSpace.m, collapseT)!;
+
+    // Fade subtitle out early during collapse so it never clips under the sheet.
+    final subtitleOpacity = (1.0 - collapseT * 1.7).clamp(0.0, 1.0);
+    final subtitleTop = lerpDouble(142, 118, collapseT)!;
+
+    return SizedBox(
+      height: topInset + contentHeight,
+      child: Padding(
+        padding: EdgeInsets.only(top: topInset),
+        child: ClipRect(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final centerX = width / 2;
+
+              // Keep symmetric horizontal clearance on both sides so the centered
+              // compact brand row never collides with the 48x48 top-left back button.
+              final safeSidePadding = showBackButton
+                  ? AppSpace.l + AppSpace.touchTarget + AppSpace.s
+                  : AppSpace.l;
+              final maxCompactRowWidth =
+                  (width - safeSidePadding * 2).clamp(120.0, width);
+              final maxCompactTitleWidth =
+                  (maxCompactRowWidth - _compactLogoSize - _compactRowGap)
+                      .clamp(60.0, maxCompactRowWidth);
+
+              // Measure actual compact title width so logo & title center accurately
+              // across screen widths and accessibility text scales.
+              final titlePainter = TextPainter(
+                text: TextSpan(
+                  text: 'IbnSina Pharma',
+                  style: compactTitleStyle,
+                ),
+                maxLines: 1,
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout(maxWidth: maxCompactTitleWidth);
+
+              final compactTitleWidth = titlePainter.width;
+              final compactRowWidth =
+                  _compactLogoSize + _compactRowGap + compactTitleWidth;
+              final compactRowLeft = centerX - compactRowWidth / 2;
+
+              final collapsedLogoCenterX =
+                  compactRowLeft + _compactLogoSize / 2;
+              final collapsedTitleCenterX = compactRowLeft +
+                  _compactLogoSize +
+                  _compactRowGap +
+                  compactTitleWidth / 2;
+
+              final logoCenterX =
+                  lerpDouble(centerX, collapsedLogoCenterX, collapseT)!;
+              final logoCenterY =
+                  lerpDouble(_expandedLogoCenterY, _backCenterY, collapseT)!;
+
+              final titleCenterX =
+                  lerpDouble(centerX, collapsedTitleCenterX, collapseT)!;
+              final titleCenterY =
+                  lerpDouble(_expandedTitleCenterY, _backCenterY, collapseT)!;
+
+              final titleMaxWidth = lerpDouble(
+                (width - AppSpace.xl * 2).clamp(120.0, width),
+                maxCompactTitleWidth,
+                collapseT,
+              )!;
+
+              return Stack(
+                children: [
+                  if (showBackButton)
+                    Positioned(
+                      left: AppSpace.l,
+                      top: AppSpace.s,
+                      child: _HeaderBackButton(onTap: onBack),
+                    ),
+                  Positioned(
+                    left: logoCenterX - logoSize / 2,
+                    top: logoCenterY - logoSize / 2,
+                    child: IgnorePointer(
+                      child: AppLogoTile(
+                        size: logoSize,
+                        padding: logoPadding,
+                        radius: logoRadius,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: titleCenterX,
+                    top: titleCenterY,
+                    child: IgnorePointer(
+                      child: FractionalTranslation(
+                        translation: const Offset(-0.5, -0.5),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: titleMaxWidth),
+                          child: Text(
+                            'IbnSina Pharma',
+                            style: titleStyle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (subtitleOpacity > 0)
+                    Positioned(
+                      left: AppSpace.xl,
+                      right: AppSpace.xl,
+                      top: subtitleTop,
+                      child: IgnorePointer(
+                        child: Opacity(
+                          opacity: subtitleOpacity,
+                          child: Text(
+                            subtitle,
+                            style: AppText.body.copyWith(
+                              color: AppColors.surface.withValues(alpha: 0.90),
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pinned bottom action bar keeping the primary Sign In / Create account CTA
+/// visible right above the keyboard (or bottom safe area when closed).
+class _PinnedCtaBar extends StatelessWidget {
+  const _PinnedCtaBar({
+    required this.collapseT,
+    required this.isKeyboardOpen,
+    required this.label,
+    required this.isLoading,
+    required this.onPressed,
+  });
+
+  final double collapseT;
+  final bool isKeyboardOpen;
+  final String label;
+  final bool isLoading;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final verticalPad = lerpDouble(AppSpace.m, AppSpace.s, collapseT)!;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(
+          top: BorderSide(color: AppColors.border),
+        ),
+        boxShadow: AppShadows.bottomBar,
+      ),
+      child: SafeArea(
+        top: false,
+        bottom: !isKeyboardOpen,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppSpace.l,
+            vertical: verticalPad,
+          ),
+          child: AppButton(
+            label: label,
+            isLoading: isLoading,
+            onPressed: onPressed,
+          ),
         ),
       ),
     );

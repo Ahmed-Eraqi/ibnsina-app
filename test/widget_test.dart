@@ -32,6 +32,7 @@ import 'package:ibnsina_app/services/category_service.dart';
 import 'package:ibnsina_app/services/order_service.dart';
 import 'package:ibnsina_app/services/product_service.dart';
 import 'package:ibnsina_app/widgets/app_button.dart';
+import 'package:ibnsina_app/widgets/app_logo_tile.dart';
 import 'package:ibnsina_app/widgets/card_brand_badge.dart';
 import 'package:ibnsina_app/widgets/product_card.dart';
 import 'package:ibnsina_app/widgets/quantity_selector.dart';
@@ -336,12 +337,17 @@ class _FakeAdminService extends AdminService {
 }
 
 class _FakeAuthService extends AuthService {
-  _FakeAuthService({this.meError, this.meUser, this.loginError})
-      : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
+  _FakeAuthService({
+    this.meError,
+    this.meUser,
+    this.loginError,
+    this.registerError,
+  }) : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
 
   final ApiException? meError;
   final User? meUser;
   ApiException? loginError;
+  ApiException? registerError;
 
   @override
   Future<User> getMe() async {
@@ -378,6 +384,7 @@ class _FakeAuthService extends AuthService {
     required String password,
     String? phone,
   }) async {
+    if (registerError != null) throw registerError!;
     final user = User(
       id: 8,
       fullName: fullName.trim(),
@@ -1752,6 +1759,7 @@ void main() {
 
       await tester.pumpWidget(
         IbnSinaApp(
+          key: ValueKey('quick_add_$useSignUp'),
           authProvider: authProvider,
           cartProvider: cartProvider,
           ordersProvider: ordersProvider,
@@ -1813,5 +1821,123 @@ void main() {
 
     await verifyQuickAdd(useSignUp: false);
     await verifyQuickAdd(useSignUp: true);
+  });
+
+  testWidgets(
+      'Auth screen collapses header and pins Sign In / Create account above open keyboard without overflow',
+      (tester) async {
+    // Use realistic portrait phone dimensions (390x820) with a 300px simulated keyboard.
+    tester.view.physicalSize = const Size(390, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
+    final storage = _InMemoryTokenStorage();
+    final apiClient = ApiClient(tokenStorage: storage);
+    final authService = _FakeAuthService(
+      loginError: const ApiException(
+        statusCode: 401,
+        message: 'Invalid email or password.',
+      ),
+      registerError: const ApiException(
+        statusCode: 409,
+        message: 'An account with this email already exists.',
+      ),
+    );
+    final authProvider = AuthProvider(
+      authService: authService,
+      tokenStorage: storage,
+      apiClient: apiClient,
+    );
+    await authProvider.init();
+
+    Widget buildWithKeyboard(double keyboardInset) {
+      return ChangeNotifierProvider<AuthProvider>.value(
+        value: authProvider,
+        child: MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: const Size(390, 820),
+              viewInsets: EdgeInsets.only(bottom: keyboardInset),
+            ),
+            child: const LoginScreen(fromOnboarding: false),
+          ),
+        ),
+      );
+    }
+
+    // 1. Expanded state (keyboard closed): 76px logo and visible subtitle
+    await tester.pumpWidget(buildWithKeyboard(0));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AppLogoTile>(find.byType(AppLogoTile)).size, 76);
+    expect(
+      find.text('Sign in to manage your cart and orders'),
+      findsOneWidget,
+    );
+
+    // 2. Open keyboard (300px) on Sign In tab: header collapses to 34px logo aligned with back button
+    await tester.pumpWidget(buildWithKeyboard(300));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final compactLogo = tester.widget<AppLogoTile>(find.byType(AppLogoTile));
+    expect(compactLogo.size, closeTo(34, 0.5));
+    expect(
+      find.text('Sign in to manage your cart and orders'),
+      findsNothing,
+    );
+
+    final backCenterY =
+        tester.getCenter(find.byIcon(Icons.arrow_back_rounded)).dy;
+    final logoCenterY = tester.getCenter(find.byType(AppLogoTile)).dy;
+    expect(logoCenterY, closeTo(backCenterY, 1.0));
+
+    // Pinned Sign In CTA stays strictly above the 300px keyboard (y <= 520)
+    final signInCta = find.widgetWithText(AppButton, 'Sign In');
+    final signInRect = tester.getRect(signInCta);
+    expect(signInRect.top, greaterThanOrEqualTo(0));
+    expect(signInRect.bottom, lessThanOrEqualTo(820 - 300));
+
+    // Trigger inline error banner while keyboard stays open -> zero overflow & CTA remains pinned
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'customer@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'WrongPass1!');
+    await tester.tap(signInCta);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Invalid email or password.'), findsOneWidget);
+    expect(tester.getRect(signInCta).bottom, lessThanOrEqualTo(820 - 300));
+
+    // 3. Switch to Sign Up tab with keyboard open (300px) -> 4 fields scroll, CTA stays pinned above keyboard
+    await tester.tap(find.text('Sign Up'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final createCta = find.widgetWithText(AppButton, 'Create account');
+    final createRect = tester.getRect(createCta);
+    expect(createRect.top, greaterThanOrEqualTo(0));
+    expect(createRect.bottom, lessThanOrEqualTo(820 - 300));
+
+    // Trigger inline Sign Up error while keyboard stays open -> zero overflow & CTA stays pinned
+    await tester.enterText(find.byType(TextFormField).at(0), 'Ahmed Ali');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'ahmed@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(2), '01012345678');
+    await tester.enterText(find.byType(TextFormField).at(3), 'Passw0rd!');
+    await tester.tap(createCta);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      find.text('An account with this email already exists.'),
+      findsOneWidget,
+    );
+    expect(tester.getRect(createCta).bottom, lessThanOrEqualTo(820 - 300));
   });
 }
