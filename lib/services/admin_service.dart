@@ -6,6 +6,7 @@ import '../models/admin_models.dart';
 import '../models/category.dart';
 import '../models/paged_result.dart';
 import '../models/product.dart';
+import '../models/promo_banner.dart';
 import '../models/user.dart';
 
 /// Calls all Admin-only endpoints (/api/admin/*, /api/Products writes, /api/Users).
@@ -301,6 +302,98 @@ class AdminService {
     final normalized = filePath.replaceAll('\\', '/');
     final segment = normalized.split('/').last.trim();
     return segment.isEmpty ? 'upload.jpg' : segment;
+  }
+
+  // --- Admin Banners ---
+
+  Future<List<PromoBanner>> getAdminBanners() {
+    return _apiClient.run(() async {
+      final response = await _apiClient.dio.get<List<dynamic>>(
+        '/api/admin/banners',
+      );
+      final data = response.data ?? const [];
+      return data
+          .whereType<Map<String, dynamic>>()
+          .map(PromoBanner.fromJson)
+          .toList();
+    });
+  }
+
+  Future<PromoBanner> createBanner({
+    required String title,
+    String? subtitle,
+    required String imageUrl,
+    required String actionType,
+    int? targetId,
+    required int sortOrder,
+    required bool isActive,
+  }) {
+    final trimmedSubtitle = subtitle?.trim();
+    return _apiClient.run(() async {
+      final response = await _apiClient.dio.post<Map<String, dynamic>>(
+        '/api/admin/banners',
+        data: {
+          'title': title.trim(),
+          'subtitle': (trimmedSubtitle == null || trimmedSubtitle.isEmpty)
+              ? null
+              : trimmedSubtitle,
+          'imageUrl': imageUrl.trim(),
+          'actionType': actionType,
+          'targetId':
+              actionType == PromoBannerActionTypes.none ? null : targetId,
+          'sortOrder': sortOrder,
+          'isActive': isActive,
+        },
+      );
+      return PromoBanner.fromJson(_requireMap(response.data));
+    });
+  }
+
+  Future<PromoBanner> updateBanner(
+    int bannerId, {
+    required String title,
+    String? subtitle,
+    required String imageUrl,
+    required String actionType,
+    int? targetId,
+    required int sortOrder,
+    required bool isActive,
+  }) {
+    final trimmedSubtitle = subtitle?.trim();
+    return _apiClient.run(() async {
+      final response = await _apiClient.dio.put<Map<String, dynamic>>(
+        '/api/admin/banners/$bannerId',
+        data: {
+          'title': title.trim(),
+          'subtitle': (trimmedSubtitle == null || trimmedSubtitle.isEmpty)
+              ? null
+              : trimmedSubtitle,
+          'imageUrl': imageUrl.trim(),
+          'actionType': actionType,
+          'targetId':
+              actionType == PromoBannerActionTypes.none ? null : targetId,
+          'sortOrder': sortOrder,
+          'isActive': isActive,
+        },
+      );
+      return PromoBanner.fromJson(_requireMap(response.data));
+    });
+  }
+
+  Future<PromoBanner> updateBannerVisibility(int bannerId, bool isActive) {
+    return _apiClient.run(() async {
+      final response = await _apiClient.dio.put<Map<String, dynamic>>(
+        '/api/admin/banners/$bannerId/visibility',
+        data: {'isActive': isActive},
+      );
+      return PromoBanner.fromJson(_requireMap(response.data));
+    });
+  }
+
+  Future<void> deleteBanner(int bannerId) {
+    return _apiClient.run(() async {
+      await _apiClient.dio.delete<void>('/api/admin/banners/$bannerId');
+    });
   }
 
   // --- Admin Users ---

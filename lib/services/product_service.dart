@@ -2,8 +2,9 @@ import '../core/network/api_client.dart';
 import '../core/network/api_exception.dart';
 import '../models/paged_result.dart';
 import '../models/product.dart';
+import '../models/promo_banner.dart';
 
-/// Calls public GET /api/Products and GET /api/Products/{id}.
+/// Calls public GET /api/Products, GET /api/Products/{id}, and GET /api/Banners.
 class ProductService {
   ProductService(this._apiClient);
 
@@ -60,6 +61,18 @@ class ProductService {
       }
 
       return Product.fromJson(data);
+    });
+  }
+
+  /// Loads active home banners ordered by SortOrder from public GET /api/Banners.
+  Future<List<PromoBanner>> getActiveBanners() {
+    return _apiClient.run(() async {
+      final response = await _apiClient.dio.get<List<dynamic>>('/api/Banners');
+      final data = response.data ?? const [];
+      return data
+          .whereType<Map<String, dynamic>>()
+          .map(PromoBanner.fromJson)
+          .toList();
     });
   }
 }

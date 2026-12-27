@@ -35,6 +35,7 @@ class AdminImagePicker extends StatefulWidget {
     this.label = 'Product image',
     this.urlHintText = '/images/products/panadol.jpg',
     this.previewHeight = 180,
+    this.previewAspectRatio,
     this.enabled = true,
     this.urlFocusNode,
     this.onUrlSubmitted,
@@ -48,6 +49,7 @@ class AdminImagePicker extends StatefulWidget {
   final String label;
   final String urlHintText;
   final double previewHeight;
+  final double? previewAspectRatio;
   final bool enabled;
   final FocusNode? urlFocusNode;
   final ValueChanged<String>? onUrlSubmitted;
@@ -202,80 +204,16 @@ class _AdminImagePickerState extends State<AdminImagePicker> {
               // Visual preview card
               ClipRRect(
                 borderRadius: AppRadius.inner(AppRadius.medium, AppSpace.s),
-                child: SizedBox(
-                  height: widget.previewHeight,
-                  width: double.infinity,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      DecoratedBox(
-                        decoration: const BoxDecoration(
-                          gradient: AppGradients.imagePlaceholder,
-                        ),
-                        child: resolvedUrl != null
-                            ? Image.network(
-                                resolvedUrl,
-                                fit: BoxFit.cover,
-                                loadingBuilder: (context, child, progress) {
-                                  if (progress == null) return child;
-                                  return const Center(
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.5,
-                                    ),
-                                  );
-                                },
-                                errorBuilder: (_, _, _) =>
-                                    _PreviewPlaceholder(
-                                  icon: Icons.broken_image_outlined,
-                                  title: 'Could not load image preview',
-                                  subtitle: rawUrl,
-                                ),
-                              )
-                            : const _PreviewPlaceholder(
-                                icon: Icons.add_photo_alternate_outlined,
-                                title: 'Add a photo from Gallery or Camera',
-                                subtitle: 'JPG, PNG, or WebP up to 5 MB',
-                              ),
+                child: widget.previewAspectRatio != null
+                    ? AspectRatio(
+                        aspectRatio: widget.previewAspectRatio!,
+                        child: _buildPreviewStack(resolvedUrl, rawUrl),
+                      )
+                    : SizedBox(
+                        height: widget.previewHeight,
+                        width: double.infinity,
+                        child: _buildPreviewStack(resolvedUrl, rawUrl),
                       ),
-                      if (_isUploading)
-                        Container(
-                          color: AppColors.scrim,
-                          alignment: Alignment.center,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpace.l,
-                              vertical: AppSpace.m,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: AppRadius.mediumBorder,
-                              boxShadow: AppShadows.card,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const SizedBox(
-                                  width: AppSpace.l + AppSpace.xs,
-                                  height: AppSpace.l + AppSpace.xs,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpace.m),
-                                Text(
-                                  'Uploading image...',
-                                  style: AppText.bodyStrong.copyWith(
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
               ),
               const SizedBox(height: AppSpace.m),
 
@@ -430,6 +368,76 @@ class _AdminImagePickerState extends State<AdminImagePicker> {
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildPreviewStack(String? resolvedUrl, String rawUrl) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: AppGradients.imagePlaceholder,
+          ),
+          child: resolvedUrl != null
+              ? Image.network(
+                  resolvedUrl,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (context, child, progress) {
+                    if (progress == null) return child;
+                    return const Center(
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    );
+                  },
+                  errorBuilder: (_, _, _) => _PreviewPlaceholder(
+                    icon: Icons.broken_image_outlined,
+                    title: 'Could not load image preview',
+                    subtitle: rawUrl,
+                  ),
+                )
+              : const _PreviewPlaceholder(
+                  icon: Icons.add_photo_alternate_outlined,
+                  title: 'Add a photo from Gallery or Camera',
+                  subtitle: 'JPG, PNG, or WebP up to 5 MB',
+                ),
+        ),
+        if (_isUploading)
+          Container(
+            color: AppColors.scrim,
+            alignment: Alignment.center,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.l,
+                vertical: AppSpace.m,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: AppRadius.mediumBorder,
+                boxShadow: AppShadows.card,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: AppSpace.l + AppSpace.xs,
+                    height: AppSpace.l + AppSpace.xs,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.m),
+                  Text(
+                    'Uploading image...',
+                    style: AppText.bodyStrong.copyWith(
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }

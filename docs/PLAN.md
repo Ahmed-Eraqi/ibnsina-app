@@ -38,7 +38,7 @@ Online design reference: https://claude.ai/artifact/PoP7i8gttqKyF1znkKj64S
 ### Home screen (top to bottom)
 1. Logo row on the ambient background (scrolls away). Uses the refreshed gradient logo (`assets/images/logo.png`, white background—framed cleanly inside a soft white rounded tile on gradient headers). Right side: **Sign in** button for guests, avatar for logged-in users.
 2. **Search bar** "Search products", **pinned** at the top while scrolling with Frosted Liquid Glass styling over a transparent sliver header.
-3. **Slider:** 3 to 4 slides, auto-advance, dots, rounded 28, **not tappable**. Use clean placeholder graphics for now until real banner images are added.
+3. **Slider:** live Admin-managed promotional banners from `GET /api/Banners` (rounded 28, auto-advancing when 2+ banners, dots, dark bottom scrim for crisp title/subtitle readability). Supports `None` (display-only), `Category` (filters Home to that category), and `Product` (opens Product Details) tap actions, and collapses cleanly when empty or while searching.
 4. **Category buttons:** horizontally scrolling row, soft raised icon + label, with an "All" option.
 5. **Product grid, 2 columns.**
 - While the user types in search, the slider and category buttons collapse so results fill the screen.
@@ -84,6 +84,7 @@ First version includes:
 - **Orders:** list with status filter, details (buyer name, email, phone, contact phone, payment method/status/reference), change status forward only (`Pending -> Shipped -> Delivered`), and **cancel while `Pending`** (restoring stock in one transaction).
 - **Products:** list including hidden ones, search, add and edit (name, description, price, **optional discount price** validated `> 0` and `< price`, category dropdown, Gallery/Camera image upload via `POST /api/admin/uploads` with manual URL fallback, visible switch), show or hide, stock adjust (`PUT /api/admin/products/{id}/stock`).
 - **Categories:** manage product categories (`GET/POST/PUT/DELETE /api/Categories`) — add, rename/edit description, and delete (surfacing `409 Conflict` for duplicate names or categories still assigned to products), reachable from Admin Products.
+- **Banners:** manage Home promotional banners (`GET/POST/PUT/DELETE /api/admin/banners` + visibility toggle) with Gallery/Camera upload (`folder: 'banners'`), sort order, and `None`/`Category`/`Product` tap actions, reachable from the Admin Dashboard.
 - **Low stock** list (Low and Out).
 - **Users:** list, change role (cannot change own role).
 - Admin bottom bar: Dashboard, Orders, Products, Users. Low stock reachable from the dashboard.
@@ -119,7 +120,8 @@ First version includes:
 - **Categories:** `GET /api/Categories`, `GET /api/Categories/{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` (writes Admin only)
 - **Cart:** `GET /api/Cart` (`{ items, totalAmount, totalSavings, itemCount, canCheckout }`; each line has `unitPrice`, `originalUnitPrice`, `discountPercent`, `imageUrl`, `stock`, `isAvailable`), `POST /api/Cart`, `PUT /api/Cart/{id}`, `DELETE /api/Cart/{id}`, `DELETE /api/Cart`
 - **Orders:** `POST /api/Orders` (`shippingAddress?`, `saveAddress`, `contactPhone?`, `paymentMethod`), `POST /api/Orders/{id}/pay` (`cardHolderName`, `cardNumber`, `expiry`, `cvv`), `GET /api/Orders`, `GET /api/Orders/{id}`, `POST /api/Orders/{id}/cancel`
-- **Admin:** `GET /api/admin/summary`, `GET /api/admin/orders`, `GET /api/admin/orders/{id}`, `PUT /api/admin/orders/{id}/status`, `POST /api/admin/orders/{id}/cancel`, `GET /api/admin/products`, `GET /api/admin/products/low-stock`, `PUT /api/admin/products/{id}/stock`, `PUT /api/admin/products/{id}/visibility`, `POST /api/admin/uploads` (multipart `file` + `folder=products|banners`)
+- **Banners:** `GET /api/Banners` (public active banners ordered by `sortOrder`)
+- **Admin:** `GET /api/admin/summary`, `GET /api/admin/orders`, `GET /api/admin/orders/{id}`, `PUT /api/admin/orders/{id}/status`, `POST /api/admin/orders/{id}/cancel`, `GET /api/admin/products`, `GET /api/admin/products/low-stock`, `PUT /api/admin/products/{id}/stock`, `PUT /api/admin/products/{id}/visibility`, `GET/POST/PUT/DELETE /api/admin/banners`, `PUT /api/admin/banners/{id}/visibility`, `POST /api/admin/uploads` (multipart `file` + `folder=products|banners`)
 - **Users (Admin only):** `GET /api/Users`, `PUT /api/Users/{id}/role`
 
 Error shapes the app must handle: `{ "message": "..." }` for 400 (`ArgumentException`) and 409 (`InvalidOperationException`), ASP.NET validation errors (`errors` dictionary), 401, 403, 404, 500, plus no network and timeouts.
@@ -317,6 +319,6 @@ Sorting, multiple saved addresses, change password and forgot password, Arabic a
 
 ## 9. Open items
 
-- Final slider images (3 or 4, ~1200x600 JPG, under 300 KB each) and onboarding images—currently using clean placeholders until F5.
+- Final onboarding illustrations—currently using clean placeholders until F5 (Home slider banners are now live and Admin-managed).
 - Confirm "refund pending" wording when cancelling a paid card order.
 - Hosting decision for the final demo (currently running locally via USB `adb reverse`).

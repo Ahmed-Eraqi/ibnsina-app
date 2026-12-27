@@ -13,9 +13,11 @@ import '../../models/admin_models.dart';
 import '../../providers/admin_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/admin_service.dart';
+import '../../services/category_service.dart';
 import '../../widgets/app_empty_state.dart';
 import '../../widgets/app_logo_tile.dart';
 import '../../widgets/press_bounce.dart';
+import 'admin_banners_screen.dart';
 import 'admin_low_stock_screen.dart';
 import 'admin_order_detail_screen.dart';
 import 'admin_orders_tab.dart';
@@ -27,11 +29,13 @@ class AdminDashboardTab extends StatelessWidget {
   const AdminDashboardTab({
     super.key,
     required this.adminService,
+    required this.categoryService,
     required this.onJumpToOrders,
     required this.onJumpToUsers,
   });
 
   final AdminService adminService;
+  final CategoryService categoryService;
   final ValueChanged<String?> onJumpToOrders;
   final VoidCallback onJumpToUsers;
 
@@ -39,6 +43,17 @@ class AdminDashboardTab extends StatelessWidget {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => AdminLowStockScreen(adminService: adminService),
+      ),
+    );
+  }
+
+  void _openBanners(BuildContext context) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AdminBannersScreen(
+          adminService: adminService,
+          categoryService: categoryService,
+        ),
       ),
     );
   }
@@ -328,6 +343,70 @@ class AdminDashboardTab extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpace.m),
+
+          // Quick action: Manage Home Banners
+          PressBounce(
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: AppRadius.mediumBorder,
+                border: Border.all(color: AppColors.surface, width: 1.5),
+                boxShadow: AppShadows.card,
+              ),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: AppRadius.mediumBorder,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    _openBanners(context);
+                  },
+                  borderRadius: AppRadius.mediumBorder,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpace.l),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: AppSpace.touchTarget,
+                          height: AppSpace.touchTarget,
+                          decoration: const BoxDecoration(
+                            color: AppColors.accentBg,
+                            borderRadius: AppRadius.mediumBorder,
+                          ),
+                          child: const Icon(
+                            Icons.view_carousel_outlined,
+                            color: AppColors.accentText,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.m),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Home banners', style: AppText.bodyStrong),
+                              const SizedBox(height: AppSpace.xs),
+                              Text(
+                                'Manage carousel images, order, and tap actions',
+                                style: AppText.caption,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textSecondary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: AppSpace.xl),
 

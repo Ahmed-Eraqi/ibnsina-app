@@ -16,11 +16,13 @@ import 'package:ibnsina_app/models/category.dart';
 import 'package:ibnsina_app/models/order.dart';
 import 'package:ibnsina_app/models/paged_result.dart';
 import 'package:ibnsina_app/models/product.dart';
+import 'package:ibnsina_app/models/promo_banner.dart';
 import 'package:ibnsina_app/models/user.dart';
 import 'package:ibnsina_app/providers/admin_provider.dart';
 import 'package:ibnsina_app/providers/auth_provider.dart';
 import 'package:ibnsina_app/providers/cart_provider.dart';
 import 'package:ibnsina_app/providers/orders_provider.dart';
+import 'package:ibnsina_app/screens/admin/admin_banners_screen.dart';
 import 'package:ibnsina_app/screens/admin/admin_categories_screen.dart';
 import 'package:ibnsina_app/screens/admin/admin_product_form_screen.dart';
 import 'package:ibnsina_app/screens/admin/admin_products_tab.dart';
@@ -84,12 +86,16 @@ class _FakeCategoryService extends CategoryService {
 }
 
 class _FakeProductService extends ProductService {
-  _FakeProductService(this.items)
+  _FakeProductService(this.items, {this.banners = const []})
       : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
 
   final List<Product> items;
+  final List<PromoBanner> banners;
   int? lastCategoryId;
   String? lastSearch;
+
+  @override
+  Future<List<PromoBanner>> getActiveBanners() async => banners;
 
   @override
   Future<PagedResult<Product>> getProducts({
@@ -195,6 +201,7 @@ class _FakeAdminService extends AdminService {
     List<AdminProduct>? products,
     this.productsTotal,
     this.categoryStore,
+    this.bannerStore,
     this.createCategoryError,
     this.deleteCategoryError,
   })  : _summary = summary ??
@@ -219,6 +226,7 @@ class _FakeAdminService extends AdminService {
   final List<AdminProduct> _products;
   final int? productsTotal;
   final List<Category>? categoryStore;
+  final List<PromoBanner>? bannerStore;
   ApiException? createCategoryError;
   ApiException? deleteCategoryError;
 
@@ -228,6 +236,8 @@ class _FakeAdminService extends AdminService {
   double? lastUpdatedRegularPrice;
   String? lastUpdatedImageUrl = '__unset__';
   String? lastUploadedFolder;
+  String? lastCreatedBannerActionType;
+  int? lastCreatedBannerTargetId;
   Future<String> Function(String filePath, String folder)? uploadImageHandler;
 
   @override
@@ -313,6 +323,64 @@ class _FakeAdminService extends AdminService {
   Future<void> deleteCategory(int categoryId) async {
     if (deleteCategoryError != null) throw deleteCategoryError!;
     categoryStore?.removeWhere((c) => c.id == categoryId);
+  }
+
+  @override
+  Future<List<PromoBanner>> getAdminBanners() async {
+    return List<PromoBanner>.from(bannerStore ?? const []);
+  }
+
+  @override
+  Future<PromoBanner> createBanner({
+    required String title,
+    String? subtitle,
+    required String imageUrl,
+    required String actionType,
+    int? targetId,
+    required int sortOrder,
+    required bool isActive,
+  }) async {
+    lastCreatedBannerActionType = actionType;
+    lastCreatedBannerTargetId = targetId;
+    final created = PromoBanner(
+      id: (bannerStore?.length ?? 0) + 1,
+      title: title.trim(),
+      subtitle:
+          (subtitle == null || subtitle.trim().isEmpty) ? null : subtitle.trim(),
+      imageUrl: imageUrl.trim(),
+      actionType: actionType,
+      targetId: actionType == PromoBannerActionTypes.none ? null : targetId,
+      sortOrder: sortOrder,
+      isActive: isActive,
+    );
+    bannerStore?.add(created);
+    return created;
+  }
+
+  @override
+  Future<PromoBanner> updateBannerVisibility(
+    int bannerId,
+    bool isActive,
+  ) async {
+    final idx = bannerStore?.indexWhere((b) => b.id == bannerId) ?? -1;
+    final existing = bannerStore![idx];
+    final updated = PromoBanner(
+      id: existing.id,
+      title: existing.title,
+      subtitle: existing.subtitle,
+      imageUrl: existing.imageUrl,
+      actionType: existing.actionType,
+      targetId: existing.targetId,
+      sortOrder: existing.sortOrder,
+      isActive: isActive,
+    );
+    bannerStore![idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<void> deleteBanner(int bannerId) async {
+    bannerStore?.removeWhere((b) => b.id == bannerId);
   }
 
   @override
@@ -2081,5 +2149,199 @@ void main() {
     await tester.tap(find.widgetWithText(AppButton, 'Save changes'));
     await tester.pumpAndSettle();
     expect(adminService.lastUpdatedImageUrl, isNull);
+  });
+
+  testWidgets(
+      'HomeTab collapses banner carousel when empty and handles Category banner taps',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
+
+    // 1. Empty banners -> carousel collapses cleanly while products still render
+    final emptyStorage = _InMemoryTokenStorage();
+    final emptyAuth = AuthProvider(
+      authService: _FakeAuthService(),
+      tokenStorage: emptyStorage,
+      apiClient: ApiClient(tokenStorage: emptyStorage),
+    );
+    await emptyAuth.init();
+    final emptyCartService = _FakeCartService();
+    final emptyOrderService = _FakeOrderService();
+    final emptyAdminService = _FakeAdminService();
+
+    await tester.pumpWidget(
+      IbnSinaApp(
+        key: const ValueKey('home_empty_banners'),
+        authProvider: emptyAuth,
+        cartProvider: CartProvider(cartService: emptyCartService),
+        ordersProvider: OrdersProvider(orderService: emptyOrderService),
+        adminProvider: AdminProvider(adminService: emptyAdminService),
+        categoryService: _FakeCategoryService(const [
+          Category(id: 1, name: 'Pain Relief'),
+          Category(id: 2, name: 'Skin Care'),
+        ]),
+        productService: _FakeProductService(
+          const [
+            Product(
+              id: 1,
+              name: 'Panadol 500mg',
+              price: 38,
+              stock: 20,
+              category: 'Pain Relief',
+              categoryId: 1,
+              stockStatus: 'InStock',
+            ),
+          ],
+          banners: const [],
+        ),
+        cartService: emptyCartService,
+        orderService: emptyOrderService,
+        adminService: emptyAdminService,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PageView), findsNothing);
+    expect(find.text('Panadol 500mg'), findsOneWidget);
+
+    // 2. Active Category banner -> renders title/subtitle and tapping filters to category 2
+    final liveStorage = _InMemoryTokenStorage();
+    final liveAuth = AuthProvider(
+      authService: _FakeAuthService(),
+      tokenStorage: liveStorage,
+      apiClient: ApiClient(tokenStorage: liveStorage),
+    );
+    await liveAuth.init();
+    final liveProductService = _FakeProductService(
+      const [
+        Product(
+          id: 1,
+          name: 'Panadol 500mg',
+          price: 38,
+          stock: 20,
+          category: 'Pain Relief',
+          categoryId: 1,
+          stockStatus: 'InStock',
+        ),
+        Product(
+          id: 2,
+          name: 'Nivea Soft Cream',
+          price: 79,
+          stock: 15,
+          category: 'Skin Care',
+          categoryId: 2,
+          stockStatus: 'InStock',
+        ),
+      ],
+      banners: const [
+        PromoBanner(
+          id: 10,
+          title: 'Glow Up Skin Care',
+          subtitle: 'Save on daily moisturizers',
+          imageUrl: '/images/banners/skincare.jpg',
+          actionType: PromoBannerActionTypes.category,
+          targetId: 2,
+          sortOrder: 0,
+          isActive: true,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      IbnSinaApp(
+        key: const ValueKey('home_live_banners'),
+        authProvider: liveAuth,
+        cartProvider: CartProvider(cartService: emptyCartService),
+        ordersProvider: OrdersProvider(orderService: emptyOrderService),
+        adminProvider: AdminProvider(adminService: emptyAdminService),
+        categoryService: _FakeCategoryService(const [
+          Category(id: 1, name: 'Pain Relief'),
+          Category(id: 2, name: 'Skin Care'),
+        ]),
+        productService: liveProductService,
+        cartService: emptyCartService,
+        orderService: emptyOrderService,
+        adminService: emptyAdminService,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Glow Up Skin Care'), findsOneWidget);
+    expect(find.text('Save on daily moisturizers'), findsOneWidget);
+
+    await tester.tap(find.text('Glow Up Skin Care'));
+    await tester.pumpAndSettle();
+
+    expect(liveProductService.lastCategoryId, 2);
+    expect(find.text('Nivea Soft Cream'), findsOneWidget);
+  });
+
+  testWidgets(
+      'AdminBannersScreen creates banner with banners upload + Category target, toggles visibility, and deletes',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 820);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final banners = <PromoBanner>[];
+    final adminService = _FakeAdminService(bannerStore: banners);
+    final categoryService = _FakeCategoryService(const [
+      Category(id: 1, name: 'Pain Relief'),
+      Category(id: 2, name: 'Skin Care'),
+    ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminBannersScreen(
+          adminService: adminService,
+          categoryService: categoryService,
+          imagePicker: (_) async => '/tmp/promo.jpg',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Empty state shown initially
+    expect(find.text('No banners yet'), findsOneWidget);
+
+    // Open Add banner form
+    await tester.tap(find.text('Add banner').first);
+    await tester.pumpAndSettle();
+
+    // Pick & upload banner image -> uses folder: 'banners'
+    await tester.tap(find.text('Gallery'));
+    await tester.pumpAndSettle();
+    expect(adminService.lastUploadedFolder, 'banners');
+
+    // Fill Title and pick Category tap action
+    await tester.enterText(find.byType(TextFormField).at(0), 'Winter Relief');
+    final categoryOption = find.text('Category');
+    await tester.ensureVisible(categoryOption);
+    await tester.tap(categoryOption);
+    await tester.pumpAndSettle();
+
+    // Save banner
+    await tester.tap(find.widgetWithText(AppButton, 'Create banner'));
+    await tester.pumpAndSettle();
+
+    expect(adminService.lastCreatedBannerActionType, 'Category');
+    expect(adminService.lastCreatedBannerTargetId, 1);
+    expect(find.text('Winter Relief'), findsOneWidget);
+    expect(find.text('Order 0'), findsOneWidget);
+    expect(find.text('Category'), findsOneWidget);
+
+    // Toggle visibility off -> displays Hidden tag
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(find.text('Hidden'), findsWidgets);
+
+    // Delete banner -> confirms and returns to empty state
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(find.text('No banners yet'), findsOneWidget);
   });
 }

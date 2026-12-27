@@ -96,6 +96,7 @@ class _AdminShellState extends State<AdminShell> {
             children: [
               AdminDashboardTab(
                 adminService: widget.adminService,
+                categoryService: widget.categoryService,
                 onJumpToOrders: _jumpToOrders,
                 onJumpToUsers: () => setState(() => _currentTab = 3),
               ),

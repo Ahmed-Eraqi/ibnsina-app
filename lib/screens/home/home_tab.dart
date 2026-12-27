@@ -14,6 +14,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/utils/category_icons.dart';
 import '../../models/category.dart';
 import '../../models/product.dart';
+import '../../models/promo_banner.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../../services/product_service.dart';
@@ -67,11 +68,13 @@ class _HomeTabState extends State<HomeTab> {
 
   String _searchText = '';
 
+  List<PromoBanner> _banners = const [];
   List<Product> _products = const [];
   int _currentPage = 1;
   bool _hasMore = false;
   bool _isLoading = true;
   bool _isLoadingMore = false;
+  bool _isOpeningBannerProduct = false;
   String? _errorMessage;
 
   final Set<int> _addingProductIds = {};
@@ -82,6 +85,7 @@ class _HomeTabState extends State<HomeTab> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _loadBanners();
     _loadProducts(reset: true);
   }
 
@@ -227,8 +231,68 @@ class _HomeTabState extends State<HomeTab> {
     widget.onCategorySelected(categoryId);
   }
 
+  Future<void> _loadBanners() async {
+    try {
+      final items = await widget.productService.getActiveBanners();
+      if (!mounted) return;
+      setState(() => _banners = items);
+    } catch (_) {
+      // Collapse banners silently on error so categories & products stay usable.
+      if (!mounted) return;
+      if (_banners.isNotEmpty) {
+        setState(() => _banners = const []);
+      }
+    }
+  }
+
+  Future<void> _handleBannerTap(PromoBanner banner) async {
+    if (!banner.isTappable) return;
+
+    if (banner.isCategoryAction) {
+      HapticFeedback.selectionClick();
+      if (_searchText.isNotEmpty) {
+        _searchDebounce?.cancel();
+        _searchController.clear();
+        setState(() => _searchText = '');
+      }
+      widget.onCategorySelected(banner.targetId);
+      return;
+    }
+
+    if (banner.isProductAction) {
+      if (_isOpeningBannerProduct) return;
+      HapticFeedback.selectionClick();
+      _isOpeningBannerProduct = true;
+      try {
+        final product = await widget.productService.getById(banner.targetId!);
+        if (!mounted) return;
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => ProductDetailScreen(
+              initialProduct: product,
+              productService: widget.productService,
+            ),
+          ),
+        );
+      } on ApiException catch (error) {
+        if (!mounted) return;
+        _showSnackBar(
+          error.statusCode == 404
+              ? 'This product is no longer available.'
+              : error.message,
+        );
+      } catch (_) {
+        if (!mounted) return;
+        _showSnackBar('Could not open this product. Please try again.');
+      } finally {
+        _isOpeningBannerProduct = false;
+      }
+    }
+  }
+
   Future<void> _onRefresh() async {
     await Future.wait([
+      _loadBanners(),
       widget.onRefreshCategories(),
       _loadProducts(reset: true, showSkeleton: false),
     ]);
@@ -338,9 +402,16 @@ class _HomeTabState extends State<HomeTab> {
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const SizedBox(height: AppSpace.s),
-                          _HomeBannerSlider(isPaused: _isSearching),
-                          const SizedBox(height: AppSpace.m),
+                          if (_banners.isNotEmpty) ...[
+                            const SizedBox(height: AppSpace.s),
+                            _HomeBannerSlider(
+                              banners: _banners,
+                              isPaused: _isSearching,
+                              onBannerTap: _handleBannerTap,
+                            ),
+                            const SizedBox(height: AppSpace.m),
+                          ] else
+                            const SizedBox(height: AppSpace.s),
                           _CategoryStrip(
                             categories: widget.categories,
                             selectedCategoryId: widget.selectedCategoryId,
@@ -784,52 +855,31 @@ class _PinnedSearchBarDelegate extends SliverPersistentHeaderDelegate {
   }
 }
 
-class _BannerItem {
-  const _BannerItem({
-    required this.icon,
-    required this.eyebrow,
-    required this.headline,
+/// Auto-advancing live Home banner carousel backed by GET /api/Banners.
+/// Timer only runs when there are 2+ banners, pauses while dragging or searching,
+/// and disposes cleanly.
+class _HomeBannerSlider extends StatefulWidget {
+  const _HomeBannerSlider({
+    required this.banners,
+    required this.isPaused,
+    required this.onBannerTap,
   });
 
-  final IconData icon;
-  final String eyebrow;
-  final String headline;
-}
-
-/// Auto-advancing 3-slide placeholder banner (non-tappable per PLAN.md).
-/// Timer pauses while the user drags or while searching, and disposes cleanly.
-class _HomeBannerSlider extends StatefulWidget {
-  const _HomeBannerSlider({required this.isPaused});
-
+  final List<PromoBanner> banners;
   final bool isPaused;
+  final ValueChanged<PromoBanner> onBannerTap;
 
   @override
   State<_HomeBannerSlider> createState() => _HomeBannerSliderState();
 }
 
 class _HomeBannerSliderState extends State<_HomeBannerSlider> {
-  static const List<_BannerItem> _slides = [
-    _BannerItem(
-      icon: Icons.verified_user_outlined,
-      eyebrow: 'Trusted Healthcare',
-      headline: 'Genuine medicines delivered to your door',
-    ),
-    _BannerItem(
-      icon: Icons.health_and_safety_outlined,
-      eyebrow: 'Daily Wellness',
-      headline: 'Vitamins, skin care, and everyday essentials',
-    ),
-    _BannerItem(
-      icon: Icons.local_shipping_outlined,
-      eyebrow: 'Simple Checkout',
-      headline: 'Pay on delivery or by card, track every order',
-    ),
-  ];
-
   final PageController _controller = PageController();
   Timer? _timer;
   int _activeIndex = 0;
   bool _userInteracting = false;
+
+  bool get _canAutoAdvance => !widget.isPaused && widget.banners.length > 1;
 
   @override
   void initState() {
@@ -840,10 +890,16 @@ class _HomeBannerSliderState extends State<_HomeBannerSlider> {
   @override
   void didUpdateWidget(covariant _HomeBannerSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isPaused && !oldWidget.isPaused) {
+    if (_activeIndex >= widget.banners.length && widget.banners.isNotEmpty) {
+      _activeIndex = 0;
+      if (_controller.hasClients) {
+        _controller.jumpToPage(0);
+      }
+    }
+    if (_canAutoAdvance) {
+      if (_timer == null) _startTimer();
+    } else {
       _stopTimer();
-    } else if (!widget.isPaused && oldWidget.isPaused) {
-      _startTimer();
     }
   }
 
@@ -856,15 +912,15 @@ class _HomeBannerSliderState extends State<_HomeBannerSlider> {
 
   void _startTimer() {
     _stopTimer();
-    if (widget.isPaused) return;
+    if (!_canAutoAdvance) return;
     _timer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted ||
-          widget.isPaused ||
+          !_canAutoAdvance ||
           _userInteracting ||
           !_controller.hasClients) {
         return;
       }
-      final nextIndex = (_activeIndex + 1) % _slides.length;
+      final nextIndex = (_activeIndex + 1) % widget.banners.length;
       _controller.animateToPage(
         nextIndex,
         duration: const Duration(milliseconds: 380),
@@ -880,6 +936,8 @@ class _HomeBannerSliderState extends State<_HomeBannerSlider> {
 
   @override
   Widget build(BuildContext context) {
+    final banners = widget.banners;
+
     return Column(
       children: [
         Padding(
@@ -888,64 +946,27 @@ class _HomeBannerSliderState extends State<_HomeBannerSlider> {
             onPointerDown: (_) => _userInteracting = true,
             onPointerUp: (_) => _userInteracting = false,
             onPointerCancel: (_) => _userInteracting = false,
-            child: SizedBox(
-              height: 152,
+            child: Container(
+              height: 164,
+              decoration: BoxDecoration(
+                borderRadius: AppRadius.largeBorder,
+                boxShadow: AppShadows.card,
+              ),
               child: ClipRRect(
                 borderRadius: AppRadius.largeBorder,
                 child: PageView.builder(
                   controller: _controller,
-                  itemCount: _slides.length,
+                  itemCount: banners.length,
                   onPageChanged: (index) {
                     setState(() => _activeIndex = index);
                   },
                   itemBuilder: (context, index) {
-                    final slide = _slides[index];
-                    return Container(
-                      decoration: const BoxDecoration(
-                        gradient: AppGradients.primary,
-                      ),
-                      padding: const EdgeInsets.all(AppSpace.l),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  slide.eyebrow,
-                                  style: AppText.caption.copyWith(
-                                    color: AppColors.surface,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpace.xs),
-                                Text(
-                                  slide.headline,
-                                  style: AppText.heading.copyWith(
-                                    color: AppColors.surface,
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: AppSpace.m),
-                          Container(
-                            width: AppSpace.xxl * 2,
-                            height: AppSpace.xxl * 2,
-                            decoration: BoxDecoration(
-                              color: AppColors.surface.withValues(alpha: 0.16),
-                              borderRadius: AppRadius.mediumBorder,
-                            ),
-                            child: Icon(
-                              slide.icon,
-                              color: AppColors.surface,
-                              size: AppSpace.xxl,
-                            ),
-                          ),
-                        ],
-                      ),
+                    final banner = banners[index];
+                    return _PromoBannerSlide(
+                      banner: banner,
+                      onTap: banner.isTappable
+                          ? () => widget.onBannerTap(banner)
+                          : null,
                     );
                   },
                 ),
@@ -953,27 +974,147 @@ class _HomeBannerSliderState extends State<_HomeBannerSlider> {
             ),
           ),
         ),
-        const SizedBox(height: AppSpace.s),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        if (banners.length > 1) ...[
+          const SizedBox(height: AppSpace.s),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (int i = 0; i < banners.length; i++) ...[
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: i == _activeIndex ? 20 : 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: i == _activeIndex
+                        ? AppColors.primary
+                        : AppColors.dotInactive,
+                    borderRadius: AppRadius.fullBorder,
+                  ),
+                ),
+                if (i < banners.length - 1)
+                  const SizedBox(width: AppSpace.xs + 2),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _PromoBannerSlide extends StatelessWidget {
+  const _PromoBannerSlide({
+    required this.banner,
+    required this.onTap,
+  });
+
+  final PromoBanner banner;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final resolvedUrl = banner.resolvedImageUrl;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            for (int i = 0; i < _slides.length; i++) ...[
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: i == _activeIndex ? 20 : 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: i == _activeIndex
-                      ? AppColors.primary
-                      : AppColors.dotInactive,
-                  borderRadius: AppRadius.fullBorder,
+            DecoratedBox(
+              decoration: const BoxDecoration(gradient: AppGradients.primary),
+              child: resolvedUrl != null
+                  ? Image.network(
+                      resolvedUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            // Dark bottom scrim guarantees readable white title/subtitle over any photo.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.45, 1.0],
+                  colors: [
+                    AppColors.text.withValues(alpha: 0.05),
+                    AppColors.text.withValues(alpha: 0.28),
+                    AppColors.text.withValues(alpha: 0.80),
+                  ],
                 ),
               ),
-              if (i < _slides.length - 1) const SizedBox(width: AppSpace.xs + 2),
-            ],
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpace.l),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          banner.title,
+                          style: AppText.heading.copyWith(
+                            color: AppColors.surface,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (banner.subtitle != null) ...[
+                          const SizedBox(height: AppSpace.xs),
+                          Text(
+                            banner.subtitle!,
+                            style: AppText.caption.copyWith(
+                              color: AppColors.surface.withValues(alpha: 0.92),
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (banner.isTappable) ...[
+                    const SizedBox(width: AppSpace.m),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.m,
+                        vertical: AppSpace.s,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface.withValues(alpha: 0.92),
+                        borderRadius: AppRadius.fullBorder,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            banner.isCategoryAction ? 'Browse' : 'View',
+                            style: AppText.badge.copyWith(
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.xs),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 16,
+                            color: AppColors.primary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ],
         ),
-      ],
+      ),
     );
   }
 }
